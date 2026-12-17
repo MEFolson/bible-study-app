@@ -1,5 +1,12 @@
 # Manual build, sign and upload to TestFlight. Run it from the Actions tab once the
-# repository secrets below exist. It never runs on push.
+# repository secrets below exist. It never runs on push. It packs the database CI
+# built for this commit and checks pipeline/expected/bible.sha256. It does not
+# refetch the upstream texts and it does not use the v1.0.0 release file.
+#
+# distribution=internal (the default) sets testFlightInternalTestingOnly. Xcode then
+# marks the upload so it cannot be added to an external TestFlight group or submitted
+# to the App Store. distribution=external-eligible uploads without that restriction.
+# This workflow never adds the build to a TestFlight group.
 #
 # Repository secrets (Settings, Secrets and variables, Actions):
 #   APP_STORE_CONNECT_ISSUER_ID    Issuer ID shown on App Store Connect, Users and Access, Integrations
@@ -17,10 +24,19 @@ on:
       build_name:
         description: "Version shown to testers"
         required: true
-        default: "1.0.0"
+        default: "1.0.3"
+      distribution:
+        description: "internal keeps the build off external TestFlight and the App Store. external-eligible does not."
+        required: true
+        default: internal
+        type: choice
+        options:
+          - internal
+          - external-eligible
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ios-testflight
@@ -29,13 +45,14 @@ concurrency:
 jobs:
   testflight:
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       BUNDLE_ID: com.mfolson.biblestudy
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check secrets are set
         run: |
@@ -50,7 +67,7 @@ jobs:
           channel: stable
           flutter-version: 3.47.9
           cache: true
-      - name: Fetch and pack the database
+      - name: Pack the database CI built for this commit
         run: .github/scripts/ios_prepare.sh
       - name: Write the API key to the runner (removed at the end)
         run: |
@@ -75,8 +92,15 @@ jobs:
             archive
       - name: Export and upload to App Store Connect
         working-directory: app/ios
+        env:
+          DISTRIBUTION: ${{ inputs.distribution }}
         run: |
-          sed "s/__TEAM_ID__/$TEAM_ID/" ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          set -euo pipefail
+          if [ "$DISTRIBUTION" = "internal" ]; then internal=true; else internal=false; fi
+          cp ci/ExportOptions.plist "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Set :testFlightInternalTestingOnly $internal" "$RUNNER_TEMP/ExportOptions.plist"
+          echo "testFlightInternalTestingOnly=$internal"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
@@ -85,7 +109,7 @@ jobs:
             -authenticationKeyPath "$KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "Uploaded build ${{ inputs.build_name }} (${{ github.run_number }}). It appears in App Store Connect, TestFlight, after Apple finishes processing."
+          echo "Uploaded build ${{ inputs.build_name }} (${{ github.run_number }}) with testFlightInternalTestingOnly=$internal. It appears in App Store Connect after Apple finishes processing. This workflow does not add it to a TestFlight group."
       - name: Remove the API key
         if: always()
         run: rm -f "$KEY_PATH"

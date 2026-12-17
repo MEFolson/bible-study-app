@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+* Phone reading: the version controls are chips that stay on the screen. Tapping a chip opens a bottom sheet with favourites, a filter, and the texts grouped as English, Hebrew OT, Greek NT, Greek OT, Aramaic/Syriac, Latin, and other. A tick marks the current text. Swipe left or right on the passage to move through the favourite texts. Compare shows two or more texts side by side, or stacked on each verse on a phone.
+* Added texts, after checking each licence: Literal Standard Version (CC BY-SA 4.0), Greek Textus Receptus (public domain), Syriac Peshitta New Testament, BFBS 1905 (public domain), Targum Jonathan on the Prophets (Sefaria, public domain), Targums on the Writings (Sefaria, public domain), Targum Onkelos, Yemenite Taj (Sefaria, CC BY-SA), Orthodox Jewish Bible (CC BY 4.0, Hebrew verse numbers), Tischendorf Greek New Testament, 1904 Patriarchal Greek New Testament, Clementine Vulgate, and the Delitzsch Hebrew New Testament. See `SOURCES_AND_LICENCES.md` for what was left out and why.
+
 ## 1.0.2
 
 * New search screen: tap the magnifying glass in the top bar. It searches the chosen translation, or every text, fully offline, highlights the matches, and opens the verse you tap. Hebrew and Greek can be typed with or without vowel points and accents.

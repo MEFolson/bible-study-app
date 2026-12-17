@@ -51,6 +51,50 @@ SOURCES = {
  "ebible-grcbrent": dict(name="Brenton Greek Septuagint (eBible.org grcbrent)", licence_class="PD", licence_url="https://ebible.org/grcbrent/copyright.htm",
     url="https://ebible.org/Scriptures/grcbrent_usfm.zip", credit="The Greek Septuagint with Apocrypha, compiled by Sir Lancelot C. L. Brenton, 1851. Public domain. Digital text courtesy of eBible.org.",
     licence_quote="Public Domain"),
+ "ebible-englsv": dict(name="Literal Standard Version (eBible.org englsv)", licence_class="CC-BY-SA-4.0", licence_url="https://ebible.org/englsv/copyright.htm",
+    url="https://ebible.org/Scriptures/englsv_usfm.zip",
+    credit="Literal Standard Version. Copyright 2020 Covenant Press and the Covenant Christian Coalition. Licensed CC BY-SA 4.0. Digital text courtesy of eBible.org. If the text is changed, say so, and share the result under the same licence. Change in this app: the poetry marker || is shown as a line break. 3 John 1:15 and Revelation 12:18 are a hyphen in the source and are not shown.",
+    licence_quote="This translation is made available to you under the terms of the Creative Commons Attribution Share-Alike license 4.0."),
+ "ebible-grctr": dict(name="Greek Textus Receptus (eBible.org grctr)", licence_class="PD", licence_url="https://ebible.org/grctr/copyright.htm",
+    url="https://ebible.org/Scriptures/grctr_usfm.zip",
+    credit="The Greek Textus Receptus New Testament, with manuscript annotations by Adam Boyd dedicated to the public domain. Public domain. Digital text courtesy of eBible.org.",
+    licence_quote="The Greek Textus Receptus New Testament is firmly in the Public Domain due to its age."),
+ "ebible-engojb": dict(name="Orthodox Jewish Bible (eBible.org engojb)", licence_class="CC-BY-4.0", licence_url="https://ebible.org/engojb/copyright.htm",
+    url="https://ebible.org/Scriptures/engojb_usfm.zip",
+    credit="The Orthodox Jewish Bible. Copyright 2002-2011, 2021, 2024 Artists for Israel International. Licensed CC BY 4.0. Digital text courtesy of eBible.org. The copyright and source notice must stay with the text.",
+    licence_quote="This translation is made available to you under the terms of the Creative Commons Attribution license 4.0."),
+ "ebible-grc-tisch": dict(name="Tischendorf Greek New Testament, 8th edition (eBible.org grc-tisch)", licence_class="PD", licence_url="https://ebible.org/grc-tisch/copyright.htm",
+    url="https://ebible.org/Scriptures/grc-tisch_usfm.zip",
+    credit="Tischendorf's 8th edition Greek New Testament. Public domain. Based on G. Clint Yale's text and Maurice A. Robinson's public domain Westcott-Hort morphology, edited by Ulrik Sandborg-Petersen. Digital text courtesy of eBible.org. Word tags are removed for display.",
+    licence_quote="This text and its analysis are in the Public Domain. Copy freely."),
+ "ebible-grcbyz": dict(name="1904 Patriarchal Greek New Testament (eBible.org grcbyz)", licence_class="PD", licence_url="https://ebible.org/grcbyz/copyright.htm",
+    url="https://ebible.org/Scriptures/grcbyz_usfm.zip",
+    credit="1904 Patriarchal Greek New Testament, with 20 corrections from later editions (Antoniades). Public domain. Digital text courtesy of eBible.org.",
+    licence_quote="Public Domain"),
+ "ebible-latVUC": dict(name="Clementine Vulgate 1598 (eBible.org latVUC)", licence_class="PD", licence_url="https://ebible.org/latVUC/copyright.htm",
+    url="https://ebible.org/Scriptures/latVUC_usfm.zip",
+    credit="Clementine Vulgate of 1598. Public domain. The Glossa Ordinaria in the footnotes is not shown, and the square brackets the file uses to mark quotations are removed. Digital text courtesy of eBible.org. Vulgate numbering is not realigned: in the Psalms, Vulgate Psalm 22 is Hebrew Psalm 23.",
+    licence_quote="Public Domain"),
+ "ebible-heb": dict(name="Delitzsch Hebrew New Testament (eBible.org heb)", licence_class="PD", licence_url="https://ebible.org/heb/copyright.htm",
+    url="https://ebible.org/Scriptures/heb_usfm.zip",
+    credit="Delitzsch Hebrew New Testament. Franz Delitzsch (1813-1890). Public domain. Digital text courtesy of eBible.org. Only the New Testament books are imported from the eBible heb file. That file also contains an unpointed Hebrew Old Testament under the same public domain notice; it is the Masoretic text in English verse numbers, not a Delitzsch translation, and it is not included.",
+    licence_quote="Public Domain"),
+ "sword-peshitta": dict(name="Syriac Peshitta New Testament, BFBS 1905 (CrossWire)", licence_class="PD", licence_url="https://www.crosswire.org/ftpmirror/pub/sword/packages/rawzip/Peshitta.zip",
+    url="https://www.crosswire.org/ftpmirror/pub/sword/packages/rawzip/Peshitta.zip",
+    credit="Syriac Peshitta New Testament. The text published by the British and Foreign Bible Society in 1905. Public domain. CrossWire SWORD module, courtesy John Richards. Right to left Syriac script. The module's Old Testament files are empty.",
+    licence_quote="DistributionLicense=Public Domain. About: The text is that published by the British and Foreign Bible Society in 1905. Public Domain. Courtesy John Richards."),
+ "sefaria-jonathan": dict(name="Targum Jonathan on the Prophets (Sefaria, Mikraot Gedolot)", licence_class="PD", licence_url="https://www.sefaria.org/api/texts/versions/Targum_Jonathan_on_Isaiah",
+    url="https://www.sefaria.org/Targum_Jonathan_on_Isaiah",
+    credit="Targum Jonathan on the Prophets. Aramaic text of the Sefaria version titled Mikraot Gedolot, which Sefaria's versions API labels Public Domain, for Joshua through Malachi. Hebrew verse numbers.",
+    licence_quote="Public Domain"),
+ "sefaria-writings": dict(name="Targums on the Writings (Sefaria)", licence_class="PD", licence_url="https://www.sefaria.org/api/texts/versions/Aramaic_Targum_to_Psalms",
+    url="https://www.sefaria.org/Aramaic_Targum_to_Psalms",
+    credit="Targums on the Writings. Aramaic. Psalms, Proverbs, Job, Song of Songs, Ruth, Lamentations, Ecclesiastes and Esther: Sefaria version Mikraot Gedolot, Public Domain. I and II Chronicles: Sefaria version Wikisource Aramaic Targum to Chronicles, Public Domain. Daniel, Ezra and Nehemiah have no targum in the Sefaria library. Hebrew verse numbers.",
+    licence_quote="Public Domain"),
+ "sefaria-onkelos": dict(name="Targum Onkelos (Sefaria, Yemenite Taj)", licence_class="CC-BY-SA-4.0", licence_url=CC_BY_SA,
+    url="https://www.sefaria.org/Onkelos_Genesis",
+    credit="Targum Onkelos, vocalized according to the Yemenite Taj. Hebrew Wikisource text as published by Sefaria (https://www.sefaria.org/Onkelos_Genesis). Sefaria's versions API labels this version CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). HTML markup is stripped and whitespace is collapsed when the file is saved. The letters are not Unicode-normalised. The CC-BY-NC Onkelos editions on Sefaria (Sifsei Chachomim and Torat Emet) are not used. Share adaptations under the same licence. Hebrew verse numbers.",
+    licence_quote="CC-BY-SA"),
  # personal build only
  "eliranwong-swete": dict(name="Swete LXX (eliranwong, GPL)", licence_class="GPL-3.0", licence_url="https://github.com/eliranwong/LXX-Swete-1930/blob/master/LICENSE",
     url="https://github.com/eliranwong/LXX-Swete-1930", credit="Swete text supplied by Pasquale Amicarelli; database by Eliran Wong, GPL v3.", licence_quote="GNU General Public License v3.0"),
@@ -72,6 +116,14 @@ EBIBLE_EN = [
  ("engwmb","World Messianic Bible"),("engwmbb","World Messianic Bible British Edition"),("engWycliffe","Wycliffe Bible"),("engylt","Young's Literal Translation"),
 ]
 US_ONLY = {"engBBE"}
+
+def _neh_note(vid):
+    if vid == "eng-Brenton":
+        return " Nehemiah (389 verses) is the text from the v1.0.0 database. The current eBible zip has no separate Nehemiah file; its 23-chapter Ezra is unchanged."
+    if vid in ("eng-lxx2012", "eng-uk-lxx2012"):
+        return " Nehemiah (389 verses) is the text from the v1.0.0 database. The current eBible zip has Ezra in 10 chapters and no Nehemiah file."
+    return ""
+
 for vid, name in EBIBLE_EN:
     note = ""
     if vid.startswith("eng-kjv") or vid == "engkjvcpb":
@@ -81,5 +133,5 @@ for vid, name in EBIBLE_EN:
     SOURCES["ebible-" + vid] = dict(name=name + " (eBible.org " + vid + ")",
         licence_class="US-ONLY-PD" if vid in US_ONLY else "PD",
         licence_url=f"https://ebible.org/{vid}/copyright.htm", url=f"https://ebible.org/Scriptures/{vid}_usfm.zip",
-        credit=f"{name}. Public domain{' in the United States' if vid in US_ONLY else ''}. Digital text courtesy of eBible.org.{note}",
+        credit=f"{name}. Public domain{' in the United States' if vid in US_ONLY else ''}. Digital text courtesy of eBible.org.{note}{_neh_note(vid)}",
         licence_quote="Listed under Public Domain Bibles at https://ebible.org/Scriptures/copyright.php")

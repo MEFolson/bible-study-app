@@ -63,6 +63,18 @@ void main() {
       }
     });
 
+    test(
+      'a text with no chapters in a book still steps by the King James count',
+      () {
+        final gen = bible.bookByCode['GEN']!;
+        final pesh = bible.versionByCode['peshitta']!;
+        final kjv = bible.versionByCode['eng-kjv2006']!;
+        expect(bible.booksOf(pesh).contains(gen.id), isFalse);
+        expect(bible.chapterCount(gen, pesh), bible.chapterCount(gen, kjv));
+        expect(bible.chapterCount(gen, pesh), greaterThan(0));
+      },
+    );
+
     test('the text database is opened read only', () {
       expect(
         () => bible.db.execute("INSERT INTO meta(key, value) VALUES('x', 'y')"),

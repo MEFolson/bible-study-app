@@ -137,7 +137,7 @@ void main() {
     test('all texts and paging', () async {
       final first = await search.search('beginning', limit: 10);
       final second = await search.search('beginning', limit: 10, offset: 10);
-      expect(first.total, 3373);
+      expect(first.total, 3556);
       expect(first.hits.length, 10);
       expect(second.hits.first.text, isNot(first.hits.first.text));
       expect(

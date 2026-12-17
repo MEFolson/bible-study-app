@@ -14,7 +14,7 @@ defaults:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
@@ -37,26 +37,29 @@ jobs:
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
 
-      - name: Fetch release database and pack it
+      - name: Cache downloaded Bible sources
+        uses: actions/cache@v4
+        with:
+          path: src/dl
+          key: bible-sources-${{ hashFiles('pipeline/sources.lock.json') }}
+
+      - name: Build the text database from this branch
         working-directory: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          mkdir -p data/build
-          curl -L --fail --retry 3 --retry-delay 2 \
-            -o data/build/bible.sqlite.gz \
-            https://github.com/MEFolson/bible-study-app/releases/download/v1.0.0/bible.sqlite.gz
-          python3 - <<'PY'
-          import hashlib
-          from pathlib import Path
-          p = Path("data/build/bible.sqlite.gz")
-          got = hashlib.sha256(p.read_bytes()).hexdigest()
-          want = "798f175d977fe871979a45cf97ad3db7ec2ebbb30d972726cac1184a12b615ba"
-          if got != want:
-              raise SystemExit(f"bible.sqlite.gz sha256 mismatch: {got}")
-          print("bible.sqlite.gz sha256 ok")
-          PY
-          gzip -dc data/build/bible.sqlite.gz > data/build/bible.sqlite
-          python3 app/tool/pack_db.py
+        run: .github/scripts/build_bible_db.sh
+
+      - name: Pack the database for the phone build
+        working-directory: ${{ github.workspace }}
+        run: python3 app/tool/pack_db.py
+
+      - name: Keep a gzip of this database as a workflow artifact
+        working-directory: ${{ github.workspace }}
+        run: gzip -c data/build/bible.sqlite > "$RUNNER_TEMP/bible-1.0.3.sqlite.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bible-sqlite-1.0.3
+          path: ${{ runner.temp }}/bible-1.0.3.sqlite.gz
+          if-no-files-found: error
 
       - name: Analyze
         run: flutter analyze
@@ -65,4 +68,14 @@ jobs:
         run: flutter test --coverage
 
       - name: Build debug APK
-        run: flutter build apk --debug
+        run: |
+          set -euo pipefail
+          # Maven Central sometimes answers 429 while Gradle fetches Kotlin.
+          for attempt in 1 2 3 4 5; do
+            if flutter build apk --debug; then
+              exit 0
+            fi
+            echo "debug APK build failed on attempt ${attempt}; waiting before retry"
+            sleep $((attempt * 30))
+          done
+          exit 1

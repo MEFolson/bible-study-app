@@ -1,0 +1,511 @@
+{
+ "version": 1,
+ "commits": {
+  "sblgnt_repo": {
+   "url": "https://github.com/Faithlife/SBLGNT",
+   "commit": "489e9591fcb25c7d13c953247376aec4e3b5f431",
+   "sparse": null
+  },
+  "byz_repo": {
+   "url": "https://github.com/byztxt/byzantine-majority-text",
+   "commit": "ec71074459e13b7ef9c3831fcc804d5e364f2dfc",
+   "sparse": null
+  },
+  "n1904_repo": {
+   "url": "https://github.com/biblicalhumanities/Nestle1904",
+   "commit": "713f28a3b7d4d66132f5aa809fa223fe79762e5d",
+   "sparse": null
+  },
+  "f1k_repo": {
+   "url": "https://github.com/OpenGreekAndLatin/First1KGreek",
+   "commit": "7e515cb79f2a3cab7ee9789c27ba7bd08ebb7888",
+   "sparse": "data/tlg0527"
+  },
+  "morphhb_repo": {
+   "url": "https://github.com/openscriptures/morphhb",
+   "commit": "db6c5c9b46b8f39346f10915ddb1a70dcd429901",
+   "sparse": "wlc"
+  },
+  "swete_corr_repo": {
+   "url": "https://github.com/sleeptillseven/LXX-Swete",
+   "commit": "b54817435e4de153d045fd418385843b1bc716fa",
+   "sparse": null
+  }
+ },
+ "files": {
+  "src/dl/TAHOT_Gen-Deu.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/TAHOT%20Gen-Deu%20-%20Translators%20Amalgamated%20Hebrew%20OT%20-%20STEPBible.org%20CC%20BY.txt",
+   "sha256": "7763ef367bb0e6e1c1a95fb9b652e1d611b2481827611433e82abbf229216d70",
+   "download": true
+  },
+  "src/dl/TAHOT_Jos-Est.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/TAHOT%20Jos-Est%20-%20Translators%20Amalgamated%20Hebrew%20OT%20-%20STEPBible.org%20CC%20BY.txt",
+   "sha256": "b79add01a8c95673e31ec3ab8ad86183d2312cd96421ddf21f3d1f74377526a7",
+   "download": true
+  },
+  "src/dl/TAHOT_Job-Sng.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/TAHOT%20Job-Sng%20-%20Translators%20Amalgamated%20Hebrew%20OT%20-%20STEPBible.org%20CC%20BY.txt",
+   "sha256": "e0416880bb78f46715bb17ce526b623c3051da0ef83f7bf83beaad350e6272e8",
+   "download": true
+  },
+  "src/dl/TAHOT_Isa-Mal.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/TAHOT%20Isa-Mal%20-%20Translators%20Amalgamated%20Hebrew%20OT%20-%20STEPBible.org%20CC%20BY.txt",
+   "sha256": "d5a609f5a4b9f7757a2615e55877b07f9f6931a8afccef012c0b4bf662caf540",
+   "download": true
+  },
+  "src/dl/TAGNT_Mat-Jhn.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/TAGNT%20Mat-Jhn%20-%20Translators%20Amalgamated%20Greek%20NT%20-%20STEPBible.org%20CC-BY.txt",
+   "sha256": "d4c0c820fdf9f2b450c9f96ce6103d6875028affd2e44094d753f1329ca1fd85",
+   "download": true
+  },
+  "src/dl/TAGNT_Act-Rev.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/TAGNT%20Act-Rev%20-%20Translators%20Amalgamated%20Greek%20NT%20-%20STEPBible.org%20CC-BY.txt",
+   "sha256": "122040eeeaeba50d6abbf67b39cacaff687211bda69b080e5d53927c830d9968",
+   "download": true
+  },
+  "src/dl/tbesh.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Lexicons/TBESH%20-%20Translators%20Brief%20lexicon%20of%20Extended%20Strongs%20for%20Hebrew%20-%20STEPBible.org%20CC%20BY.txt",
+   "sha256": "848eef2ac16753a43694897dbb9e8f266725e7cc9da4809f367ee5b990f05dbb",
+   "download": true
+  },
+  "src/dl/tbesg.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Lexicons/TBESG%20-%20Translators%20Brief%20lexicon%20of%20Extended%20Strongs%20for%20Greek%20-%20STEPBible.org%20CC%20BY.txt",
+   "sha256": "734a5b64a1152f67604bf09d32f15c0ba537151961752fcf168087b41b4d93ea",
+   "download": true
+  },
+  "src/dl/tvtms/TVTMS.txt": {
+   "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Versification/TVTMS%20-%20Translators%20Versification%20Traditions%20with%20Methodology%20for%20Standardisation%20for%20Eng%2BHeb%2BLat%2BGrk%2BOthers%20-%20STEPBible.org%20CC%20BY.txt",
+   "sha256": "c42cdfec1ae82d3e0c7e2f6a89d73bbed28ede4cf3fe18d5582626881e8d5c78",
+   "download": true
+  },
+  "src/dl/strongs/StrongHebrewG.xml": {
+   "url": "https://raw.githubusercontent.com/openscriptures/strongs/master/hebrew/StrongHebrewG.xml",
+   "sha256": "1f9659ea208f4c498843a0280dacb1448627c33ca77712642d8705793ab66061",
+   "download": true
+  },
+  "src/dl/sg.zip": {
+   "url": "https://raw.githubusercontent.com/openscriptures/strongs/master/greek/StrongsGreekDictionaryXML_1.4.zip",
+   "sha256": "fe91d26bf97d9c6d5ccf4384a580543a2dea46ee4383ccd984c612ab78439d1e",
+   "download": true
+  },
+  "src/dl/cross-references.zip": {
+   "url": "https://a.openbible.info/data/cross-references.zip",
+   "sha256": "ab02b3c0e5d53cdeafcf7328026dddfd75ca3be661f6e61d8e3bb26f940decd8",
+   "download": true
+  },
+  "src/dl/grc/grcbrent_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/grcbrent_usfm.zip",
+   "sha256": "c0080fc8cbe842b2e7b1f90efd2a98268b6be852ff0623fcb59b842972c618c0",
+   "download": true
+  },
+  "src/dl/swete_words.csv": {
+   "url": "https://raw.githubusercontent.com/eliranwong/LXX-Swete-1930/master/01-Swete_word_with_punctuations.csv",
+   "sha256": "5cdeb6c993ff2883485b5c2006340bfd711a5d67b84f59aafac4e1caa4f6fbf4",
+   "download": true
+  },
+  "src/dl/swete_vers.csv": {
+   "url": "https://raw.githubusercontent.com/eliranwong/LXX-Swete-1930/master/00-Swete_versification.csv",
+   "sha256": "39f71aabe259e3878a6d98df02f56eca8d62b1712491601f3812c81c9a1d3c6b",
+   "download": true
+  },
+  "src/dl/ebible/eng-asv_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-asv_usfm.zip",
+   "sha256": "61922caa2ecb1c052314dfcc2ec57e49fe95dc9e5564e92c17d4ac2ac2a10f63",
+   "download": true
+  },
+  "src/dl/ebible/engasvbt_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engasvbt_usfm.zip",
+   "sha256": "5bcbc61e7e863af3449cf322f28286df048b4c46308885e1546471fb25eea852",
+   "download": true
+  },
+  "src/dl/ebible/engBBE_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engBBE_usfm.zip",
+   "sha256": "ee705a2e796d3bb1f607b19dcda12df0217506c8f6e955b797e46358b1b4bb0c",
+   "download": true
+  },
+  "src/dl/ebible/eng-Brenton_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-Brenton_usfm.zip",
+   "sha256": "fefed9407def6e700a371355e8772bfde1933706c3af4b48b3b4db8ff0d415b0",
+   "download": true
+  },
+  "src/dl/ebible/eng-uk-lxx2012_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-uk-lxx2012_usfm.zip",
+   "sha256": "7365fe7cb8b2d3eab6606d7a4424d99b98e39acf38711e3836c40a9ae75f5ee5",
+   "download": true
+  },
+  "src/dl/ebible/engDBY_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engDBY_usfm.zip",
+   "sha256": "c9e7f2b573cbf1b82bc596ae8958de7cafaced3def29c34375dbe010133bc095",
+   "download": true
+  },
+  "src/dl/ebible/engDRA_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engDRA_usfm.zip",
+   "sha256": "4c9ae59cb9a7a606e574f407fda828089b2fa779b1d4c8fa0d6d9d7d057c7411",
+   "download": true
+  },
+  "src/dl/ebible/engbsb_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engbsb_usfm.zip",
+   "sha256": "6afa872ce853160e8ef3b7c8f7a18fcaf37ee1de97ec1dd1fab272275e860564",
+   "download": true
+  },
+  "src/dl/ebible/enggnv_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/enggnv_usfm.zip",
+   "sha256": "ecece137edc058681e1ae4b559cd85e2978fe0d4819995e7e689518a16f7949d",
+   "download": true
+  },
+  "src/dl/ebible/engjps_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engjps_usfm.zip",
+   "sha256": "997d2a09fac576edbb9292c33070249acdcac488e28bf97c3da8d03b80f61d51",
+   "download": true
+  },
+  "src/dl/ebible/eng-kjv2006_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-kjv2006_usfm.zip",
+   "sha256": "78f16ccdd16a03866285e103a0bb147480efaab6466d345e6de26a6cf0486d92",
+   "download": true
+  },
+  "src/dl/ebible/eng-kjv_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-kjv_usfm.zip",
+   "sha256": "2d88d0a00a0af0862457416c15656f617cfa64fe4c52b68cd8c4127302385508",
+   "download": true
+  },
+  "src/dl/ebible/engkjvcpb_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engkjvcpb_usfm.zip",
+   "sha256": "7985c6f4dbfb02a65912860ab28219ff637e921b4a7138ca48e4824cb97db7ec",
+   "download": true
+  },
+  "src/dl/ebible/englee_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/englee_usfm.zip",
+   "sha256": "fa093464da633e04a168613b36b59ade622da9fe86d16136e200dd2027f89ead",
+   "download": true
+  },
+  "src/dl/ebible/eng-lxx2012_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-lxx2012_usfm.zip",
+   "sha256": "218e9d6cff7810d5fe83c11ff02482ff13e607a80e4d209b2af9cdfc54c5df18",
+   "download": true
+  },
+  "src/dl/ebible/engmsb_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engmsb_usfm.zip",
+   "sha256": "b0af7e5df71eaa5786e8eba0cdad6821a566ddf849ccb9b9c3b56107e1e47433",
+   "download": true
+  },
+  "src/dl/ebible/engmet_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engmet_usfm.zip",
+   "sha256": "24f15c909264ba5b3d96113dfd9322a2f850875a732bfa8736ab30d2fb3dd27d",
+   "download": true
+  },
+  "src/dl/ebible/engnoy_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engnoy_usfm.zip",
+   "sha256": "e00d52bad85770def16e73f0a4feeb45c4d9ec3c37a647067bb37626db1783ec",
+   "download": true
+  },
+  "src/dl/ebible/engoebcw_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engoebcw_usfm.zip",
+   "sha256": "0bc3c004a7daabfed3ad5f601cab19cf80e94f0009c35c9b0ad8dd813763109c",
+   "download": true
+  },
+  "src/dl/ebible/engoebus_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engoebus_usfm.zip",
+   "sha256": "e5b88b28fce8339c2a2df562ce095c7f0f0c50d51ca459de4857bd4c3b4159a8",
+   "download": true
+  },
+  "src/dl/ebible/eng-rv_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-rv_usfm.zip",
+   "sha256": "718f8f05b56f50a91c9356df1473612daae4d8ff84a2e930c934d4bb9ef7fddf",
+   "download": true
+  },
+  "src/dl/ebible/engoke_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engoke_usfm.zip",
+   "sha256": "9ef8db161d674a9cb1d1c7105e6df638abc9989e61ed2e8718ccbb4d35a84f49",
+   "download": true
+  },
+  "src/dl/ebible/engtnt_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engtnt_usfm.zip",
+   "sha256": "b6fc7b0d16e144a503b7279cbe34012e48f7b39d6a0253456fe07f31f7e51bed",
+   "download": true
+  },
+  "src/dl/ebible/englxxup_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/englxxup_usfm.zip",
+   "sha256": "61d26a7a3034dfaa3c8c44e60fb1a33eb2c6e3bc4a8f99e9e293d4d0c02e0057",
+   "download": true
+  },
+  "src/dl/ebible/engwebster_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engwebster_usfm.zip",
+   "sha256": "54fd78924e5d55b1be6197da826b375b91b63a0a2222c9fef4af12b83c8c11f7",
+   "download": true
+  },
+  "src/dl/ebible/engwebp_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engwebp_usfm.zip",
+   "sha256": "97241a139e4ef0f0e8e544b28eb56e2cf2f3ccfdb7f40856851eb333e5065c1a",
+   "download": true
+  },
+  "src/dl/ebible/eng-web-c_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-web-c_usfm.zip",
+   "sha256": "69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019b",
+   "download": true
+  },
+  "src/dl/ebible/engwebpb_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engwebpb_usfm.zip",
+   "sha256": "3126348b0cf5575ddd9da0dd982fd490ee890f880ef39ba4abf5566dc0c579d1",
+   "download": true
+  },
+  "src/dl/ebible/eng-webbe_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-webbe_usfm.zip",
+   "sha256": "0a0f612f0e37fe1460b127a32e16ec4ed4108df8a4478b7818f9b49249d81dd3",
+   "download": true
+  },
+  "src/dl/ebible/eng-web_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/eng-web_usfm.zip",
+   "sha256": "984d0b408d89bad316f591e10f333b6f8184462fba6e57cd9de557970c7c5fc1",
+   "download": true
+  },
+  "src/dl/ebible/engwebu_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engwebu_usfm.zip",
+   "sha256": "157e0349fe3c1d74b09f9fb2b4de1eb86122ed6610658d5e2056fb304c901b04",
+   "download": true
+  },
+  "src/dl/ebible/engwmb_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engwmb_usfm.zip",
+   "sha256": "adc20f36f96c14e611c0556d1ad9e9e170ecdcf11aecbf575bf593840152fc6f",
+   "download": true
+  },
+  "src/dl/ebible/engwmbb_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engwmbb_usfm.zip",
+   "sha256": "d3f9e0825a1b9c17e1b8aa486ba140d64fef9238e7772f1becb7445d97b6ea57",
+   "download": true
+  },
+  "src/dl/ebible/engWycliffe_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engWycliffe_usfm.zip",
+   "sha256": "d349872cf447f0cc5e353ff5b1ef11da47373329f54cf8d23687f59947987837",
+   "download": true
+  },
+  "src/dl/ebible/engylt_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engylt_usfm.zip",
+   "sha256": "634cd89957c680f808b661ddff68f49524351989c8e68fc72ecc07a8a73777f3",
+   "download": true
+  },
+  "src/dl/ebible/englsv_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/englsv_usfm.zip",
+   "sha256": "efa59995034fcb3b873863cbfd52846fbfbf20ddd0fa6aabfd239babfc5c5bda",
+   "download": true
+  },
+  "src/dl/ebible/engojb_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/engojb_usfm.zip",
+   "sha256": "5c3505d74c8aec31ce0eb0ed7402fcf8a8ac15e8b0cee0ce021f1a2401e70a57",
+   "download": true
+  },
+  "src/dl/ebible/grctr_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/grctr_usfm.zip",
+   "sha256": "eebe15e2e335d30dec2767cf0edd77e9ab5576cd770b6a253c322839c0d7e7e1",
+   "download": true
+  },
+  "src/dl/ebible/grc-tisch_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/grc-tisch_usfm.zip",
+   "sha256": "6704f964b6eafeba7accea7875a052031adeaaa6cbccdd6fda0120af292edb99",
+   "download": true
+  },
+  "src/dl/ebible/grcbyz_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/grcbyz_usfm.zip",
+   "sha256": "ad6b5dd76f4841519315a737b226f33e47885dd4ed8a66c37cb5f8284b48f46e",
+   "download": true
+  },
+  "src/dl/ebible/latVUC_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/latVUC_usfm.zip",
+   "sha256": "ae12bacfab45884bde5a5583a6da07d2403b85d5d5ae22277150e332003af907",
+   "download": true
+  },
+  "src/dl/ebible/heb_usfm.zip": {
+   "url": "https://ebible.org/Scriptures/heb_usfm.zip",
+   "sha256": "e227b7524f81a91a43bea942f7447c394ef19fecbe13fef39461529a37a5af73",
+   "download": true
+  },
+  "src/dl/sword/Peshitta.zip": {
+   "url": "https://www.crosswire.org/ftpmirror/pub/sword/packages/rawzip/Peshitta.zip",
+   "sha256": "badce0aa0a9b70a9c81891ed48d5a9e86de1e24d12ad4ad378e060e03cabc7b9",
+   "download": true
+  },
+  "src/dl/sefaria/jonathan/1KI.json": {
+   "sha256": "ee05b00d85ffbe3e98b40d700564a70833a52ac140788df58e754955c6274d51",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/1SA.json": {
+   "sha256": "71184bf1b789d377bc79d7d225c9adab98f57e02d2f0fa21e1c53c55f48d5ec1",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/2KI.json": {
+   "sha256": "6e82e2fa399d130bba691ae35a14b4e731102e21b7e67fe49f45d99e8eb04e03",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/2SA.json": {
+   "sha256": "e1ddd9d2362f89d7807f98033ea0f4a4e5f3c6cb4e203c8fdfb676150b8a7d75",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/AMO.json": {
+   "sha256": "0562a7ed7cc56edd563d931b625b374adf61b7594f90b13d501c4c98168bcf8c",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/EZK.json": {
+   "sha256": "32d81367d6a7223fb74db2c23ed7ae0aab785c0f26355b41cd8746b91e68b69e",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/HAB.json": {
+   "sha256": "58427299f56b606e8b1814dfd49cbdf3a63e14ec19d77f40d728f68ff2368604",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/HAG.json": {
+   "sha256": "ecdfc4b5a5eb57bf40218f45e5783395f2f9510d3b127553d4c423e818990701",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/HOS.json": {
+   "sha256": "8d8e2e981fce20bd7763b76632015dc120249b930ea37c6a9bfd57ad05a04f11",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/ISA.json": {
+   "sha256": "7b32f7f5d98e9c54c97fa2937722e97410e7dd7c9604f4f99c990d47b598f769",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/JDG.json": {
+   "sha256": "694433fbe8cd7258e10d1008bd3aa4fc3b74ad39cb498818d99b55db2e6dc2b7",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/JER.json": {
+   "sha256": "1aac93aa638818ca7ad033e304b59d33b87b6206fd6eb25a2a166c7d3e8e2789",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/JOL.json": {
+   "sha256": "6eb311257c52f4c019bb0b560d219dd24298a4f59766b530bdd14e8334c9d646",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/JON.json": {
+   "sha256": "03c268552c7029e4c2e1160238ea9f709a129a78d642b11126222fa77546551f",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/JOS.json": {
+   "sha256": "b10aee6fac5a0e939abd98e20735516aa4aad18b93aae2b93d2177a4bde61d84",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/MAL.json": {
+   "sha256": "15099c6419c96c674bb8b658339e64197d49677d55aebb6f6fa746983e2b23df",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/MIC.json": {
+   "sha256": "44159d2f83b59ae19be83e45697d9cbf6184e1d830ec339f574f3e5b744c2b98",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/NAM.json": {
+   "sha256": "cb0403e0507f9ab108c0c19ec6a0a52f82119bf8841d7f252df8c39e986d3893",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/OBA.json": {
+   "sha256": "4200b0db4fac2d0c8440f94883077d3617c65b61c91d86312078c70572e7cb0e",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/ZEC.json": {
+   "sha256": "d97c854ada5d7265c2eaaed068cd907a5ee8eb18ce11e236c56dd9bba92eeb55",
+   "download": false
+  },
+  "src/dl/sefaria/jonathan/ZEP.json": {
+   "sha256": "97a3a1294e5ea3f68942eff0f00ec7b028d220173cf1f38b2e820aedd6630d77",
+   "download": false
+  },
+  "src/dl/sefaria/onkelos/DEU.json": {
+   "sha256": "eb622020b99f9b5e2be0ab1d6ea9e4b9786778143d2c4f0871a0aac44c6fbd3b",
+   "download": false
+  },
+  "src/dl/sefaria/onkelos/EXO.json": {
+   "sha256": "7a096b7dd80accf99434fd3f963bfbd9854f9b75aeacc4d2645e1316c0e6ea57",
+   "download": false
+  },
+  "src/dl/sefaria/onkelos/GEN.json": {
+   "sha256": "0fbdd8394bed5ed4571d59cbd96ce06b0708942d6685fac2f3d515692b7dc9ae",
+   "download": false
+  },
+  "src/dl/sefaria/onkelos/LEV.json": {
+   "sha256": "fc60e11a857e3cc5aebbbd2db5048a13334b301d76f1563507918d645421cc01",
+   "download": false
+  },
+  "src/dl/sefaria/onkelos/NUM.json": {
+   "sha256": "e6f9bf8856550bd0368ffab4b36588404e5a84dc1920bd380c453c6b64fbe3e5",
+   "download": false
+  },
+  "src/dl/sefaria/writings/1CH.json": {
+   "sha256": "9eadf7f0cd30b08570c419318a4f4c191c8944174419c384019d882e567271cd",
+   "download": false
+  },
+  "src/dl/sefaria/writings/2CH.json": {
+   "sha256": "5788c00d895e6f44753da79add71327cd7a9e6297b5d7eb887308f502b90f552",
+   "download": false
+  },
+  "src/dl/sefaria/writings/ECC.json": {
+   "sha256": "7503bf9b1fcbdd89d62fad19d6de8c35b5108a852d5673ace5c2dfc704cbeb9c",
+   "download": false
+  },
+  "src/dl/sefaria/writings/EST.json": {
+   "sha256": "2305414fb50cbaeab53f27f1f4ca95edfe664dc4d620759fed5bc43acfa6b4b6",
+   "download": false
+  },
+  "src/dl/sefaria/writings/JOB.json": {
+   "sha256": "c2bae148b1f2b5dbd94a1c5143181e3719ddcde6f192fa387c13c78af19540f1",
+   "download": false
+  },
+  "src/dl/sefaria/writings/LAM.json": {
+   "sha256": "8575787a52a98a7f6f83af314c17b804a5976bdc856b1ce530af55949d0210e7",
+   "download": false
+  },
+  "src/dl/sefaria/writings/PRO.json": {
+   "sha256": "d84541a024b94f1ab2ee8b8aeeee8d5a7e52a32701c5070fa0a2cd004ecadaa5",
+   "download": false
+  },
+  "src/dl/sefaria/writings/PSA.json": {
+   "sha256": "f80b91f2d4499514ec2dfac8f0c7ace109e2880a73f5b6422b1c0e4ce7754ce8",
+   "download": false
+  },
+  "src/dl/sefaria/writings/RUT.json": {
+   "sha256": "0c846c23fdbb133ef6a8d4738eab83bafcd0e5e2dff194a7102a3f3c110b3f9f",
+   "download": false
+  },
+  "src/dl/sefaria/writings/SNG.json": {
+   "sha256": "c68ee9ef1370e55aaa270ba1f131a4a65eb77f4586404e57d935d6be5b37024d",
+   "download": false
+  },
+  "pipeline/restored/nehemiah/eng-Brenton.json": {
+   "sha256": "dcf0475c18fe74d7b945fec50871b37e83939371b35ad0e13a50936a014962cc",
+   "download": false
+  },
+  "pipeline/restored/nehemiah/eng-lxx2012.json": {
+   "sha256": "c700a34ab24faa75aa8debb23a4f69e5f0dfe3fe32c7b3ca26ef7e5dfb00a2da",
+   "download": false
+  },
+  "pipeline/restored/nehemiah/eng-uk-lxx2012.json": {
+   "sha256": "7b915e386a4a2c8235a11e75408fa5998e767c3317f523c54f46be8c8754e05f",
+   "download": false
+  }
+ },
+ "directories": {
+  "src/dl/sefaria/jonathan": {
+   "sha256": "c270c111cec95c21d0d4bf03343838b294344acc11e2f61311deb07d216fd7d3"
+  },
+  "src/dl/sefaria/writings": {
+   "sha256": "64c4e3a013a5dc210671c7e1ccc0ef68bb68ee4dceaf02c49d6a178cb1beddf0"
+  },
+  "src/dl/sefaria/onkelos": {
+   "sha256": "5df0babd243a8fc16ab2d777a2277ad9228fb152444ef428c199859ed471ef43"
+  },
+  "pipeline/restored/nehemiah": {
+   "sha256": "f9881d52f3f798985b5212f2e82c050883b860890d82e265749c2441698e8450"
+  }
+ },
+ "replaced_upstream": {
+  "src/dl/ebible/eng-lxx2012_usfm.zip": {
+   "v1.0.0_sha256": "4eb06a8f7f477105ac6a057255c2825331f6283a309f8e244534de4e9511e506",
+   "note": "The zip that built v1.0.0. eBible no longer serves those bytes. Nehemiah is restored from the v1.0.0 database."
+  },
+  "src/dl/ebible/eng-uk-lxx2012_usfm.zip": {
+   "v1.0.0_sha256": "d791da9069472dcb65c5aa24cf7fbefd1128f3c9e9d1f206d22195ab11c72e9e",
+   "note": "The zip that built v1.0.0. eBible no longer serves those bytes. Nehemiah is restored from the v1.0.0 database."
+  },
+  "src/dl/ebible/eng-Brenton_usfm.zip": {
+   "v1.0.0_sha256": "40115b0d0bdbfd26d8810aa6753e9d70fdddc248358800af4aea26a140d5b63f",
+   "note": "The zip that built v1.0.0. eBible no longer serves those bytes. Nehemiah is restored from the v1.0.0 database. The current zip's 23-chapter Ezra is kept."
+  }
+ }
+}

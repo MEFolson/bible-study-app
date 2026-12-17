@@ -18,6 +18,8 @@ import '../settings/launch_options.dart';
 import 'book_picker.dart';
 import 'crossref_panel.dart';
 import 'passage_row.dart';
+import 'version_groups.dart';
+import 'version_picker_sheet.dart';
 
 class ReaderScreen extends StatefulWidget {
   final BibleRepository bible;
@@ -46,26 +48,22 @@ class _ReaderScreenState extends State<ReaderScreen>
   int chapter = 1;
   int? focusVerse;
   late Version english;
-  late String otOriginal; // tahot or a Greek Septuagint text
-  late String ntOriginal; // tagnt, sblgnt, byz-rp2018, nestle1904
+  late String otOriginal; // Hebrew OT, or a Greek Septuagint text used as the original column
+  late String ntOriginal; // a Greek New Testament text
+  late String dcOriginal;
   bool showLxx = false;
   String lxxCode = 'grcbrent';
   double fontSize = 18;
+  List<String> favourites = [];
+  bool compareMode = false;
+  List<String> compareCodes = [];
+  String? _swipeCode;
 
   List<PassageRow> rows = [];
   Word? selectedWord;
   Version? selectedWordVersion;
   int? selectedVerse;
   Set<int> noted = {};
-
-  static const otOriginalChoices = ['tahot', 'grcbrent', 'swete'];
-  static const ntOriginalChoices = [
-    'tagnt',
-    'sblgnt',
-    'byz-rp2018',
-    'nestle1904',
-  ];
-  static const lxxChoices = ['grcbrent', 'swete', 'swete-og'];
 
   @override
   void initState() {
@@ -76,17 +74,31 @@ class _ReaderScreenState extends State<ReaderScreen>
         user.get('english') ??
         (bible.versionByCode.containsKey('engbsb') ? 'engbsb' : 'eng-kjv2006');
     english =
-        bible.versionByCode[englishCode] ?? bible.versionByCode['eng-kjv2006']!;
-    otOriginal =
-        _valid(o.original, otOriginalChoices) ??
-        _valid(user.get('ot_original'), otOriginalChoices) ??
-        'tahot';
-    ntOriginal =
-        _valid(o.original, ntOriginalChoices) ??
-        _valid(user.get('nt_original'), ntOriginalChoices) ??
-        'tagnt';
+        bible.versionByCode[englishCode] ??
+        bible.versionByCode['engbsb'] ??
+        bible.versionByCode['eng-kjv2006']!;
+    otOriginal = _known(user.get('ot_original')) ?? 'tahot';
+    ntOriginal = _known(user.get('nt_original')) ?? 'tagnt';
+    dcOriginal = _known(user.get('dc_original')) ?? 'grcbrent';
+    final requested = _known(o.original);
+    if (requested != null) {
+      final g = groupForVersion(bible.versionByCode[requested]!, bible);
+      if (g == VersionGroup.greekNt) ntOriginal = requested;
+      if (g == VersionGroup.hebrewOt || g == VersionGroup.greekOt) {
+        otOriginal = requested;
+      }
+    }
     showLxx = o.lxx || user.get('show_lxx') == '1';
-    lxxCode = _valid(user.get('lxx'), lxxChoices) ?? 'grcbrent';
+    lxxCode = _known(user.get('lxx')) ?? 'grcbrent';
+    favourites = parseFavourites(user.get('favourites'), bible.versionByCode);
+    compareMode = user.get('compare') == '1';
+    final seenCompare = <String>{};
+    compareCodes = [
+      for (final part in (user.get('compare_versions') ?? '').split(','))
+        if (bible.versionByCode.containsKey(part.trim()) &&
+            seenCompare.add(part.trim()))
+          part.trim(),
+    ];
     fontSize =
         double.tryParse(user.get('font_size') ?? '') ??
         ((Platform.isAndroid || Platform.isIOS) ? 16 : 18);
@@ -138,16 +150,14 @@ class _ReaderScreenState extends State<ReaderScreen>
     if (o.screenshot != null) _scheduleScreenshot(o.screenshot!);
   }
 
-  String? _valid(String? v, List<String> allowed) =>
-      v != null && allowed.contains(v) && bible.versionByCode.containsKey(v)
-      ? v
-      : null;
+  String? _known(String? v) =>
+      v != null && bible.versionByCode.containsKey(v) ? v : null;
 
   Version? get originalVersion {
     if (book.isNT) return bible.versionByCode[ntOriginal];
     if (book.isOT) return bible.versionByCode[otOriginal];
     // Deuterocanon: the Septuagint is the original language witness held in the database.
-    return bible.versionByCode['grcbrent'];
+    return bible.versionByCode[dcOriginal] ?? bible.versionByCode['grcbrent'];
   }
 
   Version? get lxxVersion => book.isOT && showLxx && otOriginal == 'tahot'
@@ -158,12 +168,16 @@ class _ReaderScreenState extends State<ReaderScreen>
     final max = bible.chapterCount(book, english);
     if (max > 0 && chapter > max) chapter = max;
     if (chapter < 1) chapter = 1;
+    if (compareMode) _ensureCompare();
     rows = bible.passage(
       book: book.id,
       chapter: chapter,
       english: english,
-      original: originalVersion,
-      septuagint: lxxVersion,
+      original: compareMode ? null : originalVersion,
+      septuagint: compareMode ? null : lxxVersion,
+      columns: compareMode
+          ? [for (final c in compareCodes) bible.versionByCode[c]!]
+          : null,
     );
     noted = user.versesWithNotes(book.code, chapter);
     _scroll = ItemScrollController();
@@ -277,148 +291,85 @@ class _ReaderScreenState extends State<ReaderScreen>
             ),
           ],
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  _versionMenu(
-                    label: 'Original',
-                    value: orig?.code,
-                    choices: book.isNT
-                        ? ntOriginalChoices
-                        : (book.isOT ? otOriginalChoices : ['grcbrent']),
-                    onChanged: (v) => setState(() {
-                      if (book.isNT) {
-                        ntOriginal = v;
-                        user.set('nt_original', v);
-                      } else if (book.isOT) {
-                        otOriginal = v;
-                        user.set('ot_original', v);
-                      }
-                      selectedWord = null;
-                      _load();
-                    }),
-                  ),
-                  if (book.isOT && otOriginal == 'tahot') ...[
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: const Text('Septuagint column'),
-                      selected: showLxx,
-                      onSelected: (s) => setState(() {
-                        showLxx = s;
-                        user.set('show_lxx', s ? '1' : '0');
-                        _load();
-                      }),
-                    ),
-                    if (showLxx)
-                      _versionMenu(
-                        label: 'Septuagint',
-                        value: lxxCode,
-                        choices: lxxChoices,
-                        onChanged: (v) => setState(() {
-                          lxxCode = v;
-                          user.set('lxx', v);
-                          _load();
-                        }),
-                      ),
-                  ],
-                  const SizedBox(width: 8),
-                  _versionMenu(
-                    label: 'English',
-                    value: english.code,
-                    choices: bible.englishVersions.map((v) => v.code).toList(),
-                    onChanged: (v) => setState(() {
-                      english = bible.versionByCode[v]!;
-                      user.set('english', v);
-                      _load();
-                    }),
-                  ),
-                  IconButton(
-                    tooltip: 'Smaller text',
-                    icon: const Icon(Icons.text_decrease),
-                    onPressed: () => _font(-1),
-                  ),
-                  IconButton(
-                    tooltip: 'Larger text',
-                    icon: const Icon(Icons.text_increase),
-                    onPressed: () => _font(1),
-                  ),
-                  IconButton(
-                    tooltip: 'Sources and licences',
-                    icon: const Icon(Icons.info_outline),
-                    onPressed: () => showDialog(
-                      context: context,
-                      builder: (_) => CreditsDialog(bible: bible, user: user),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
       body: Row(
         children: [
           Expanded(
             child: Column(
               children: [
+                _versionBar(orig, lxx),
+                if (_showsVulgate(orig, lxx))
+                  Padding(
+                    key: const Key('vulgate-numbering-note'),
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                    child: Text(
+                      vulgateNumberingNote,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 if (!narrow) _headers(orig, lxx),
                 if (!narrow) const Divider(height: 1),
                 Expanded(
-                  child: rows.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No text for this chapter in the chosen versions.',
+                  child: _SwipeVersions(
+                    key: const Key('reader-passage'),
+                    onSwipe: _cycleFavourite,
+                    child: rows.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'No text for this chapter in the chosen versions.',
+                            ),
+                          )
+                        : ScrollablePositionedList.builder(
+                            key: ValueKey(
+                              '${book.code}.$chapter.${english.code}.${orig?.code}.${lxx?.code}.${compareCodes.join("+")}.$compareMode.$fontSize',
+                            ),
+                            itemScrollController: _scroll,
+                            initialScrollIndex: initialIndex,
+                            itemCount: rows.length,
+                            itemBuilder: (context, i) {
+                              final cols = _columnsFor(rows[i], orig, lxx);
+                              return PassageRowView(
+                                row: rows[i],
+                                columns: cols,
+                                fontSize: fontSize,
+                                stacked: narrow,
+                                selected: rows[i].verse == selectedVerse,
+                                hasNote: noted.contains(rows[i].verse),
+                                selectedWordId: selectedWord?.id,
+                                onVerseTap: () => setState(() {
+                                  selectedVerse = rows[i].verse;
+                                  if (_tabs.index == 0) _tabs.index = 1;
+                                  if (narrow) {
+                                    _scaffold.currentState?.openEndDrawer();
+                                  }
+                                }),
+                                onXrefTap: () => setState(() {
+                                  selectedVerse = rows[i].verse;
+                                  _tabs.index = 1;
+                                  if (narrow) {
+                                    _scaffold.currentState?.openEndDrawer();
+                                  }
+                                }),
+                                onWordTap: (w) => setState(() {
+                                  selectedWord = w;
+                                  selectedWordVersion = cols
+                                      .where((c) => c.cell?.words != null)
+                                      .map((c) => c.version)
+                                      .firstOrNull;
+                                  selectedWordVersion ??= orig;
+                                  selectedVerse = rows[i].verse;
+                                  _tabs.index = 0;
+                                  if (narrow) {
+                                    _scaffold.currentState?.openEndDrawer();
+                                  }
+                                }),
+                              );
+                            },
                           ),
-                        )
-                      : ScrollablePositionedList.builder(
-                          key: ValueKey(
-                            '${book.code}.$chapter.${english.code}.${orig?.code}.${lxx?.code}.$fontSize',
-                          ),
-                          itemScrollController: _scroll,
-                          initialScrollIndex: initialIndex,
-                          itemCount: rows.length,
-                          itemBuilder: (context, i) => PassageRowView(
-                            row: rows[i],
-                            original: orig,
-                            septuagint: lxx,
-                            english: english,
-                            fontSize: fontSize,
-                            stacked: narrow,
-                            selected: rows[i].verse == selectedVerse,
-                            hasNote: noted.contains(rows[i].verse),
-                            selectedWordId: selectedWord?.id,
-                            onVerseTap: () => setState(() {
-                              selectedVerse = rows[i].verse;
-                              if (_tabs.index == 0) _tabs.index = 1;
-                              if (narrow) {
-                                _scaffold.currentState?.openEndDrawer();
-                              }
-                            }),
-                            onXrefTap: () => setState(() {
-                              selectedVerse = rows[i].verse;
-                              _tabs.index = 1;
-                              if (narrow) {
-                                _scaffold.currentState?.openEndDrawer();
-                              }
-                            }),
-                            onWordTap: (w) => setState(() {
-                              selectedWord = w;
-                              selectedWordVersion = orig;
-                              selectedVerse = rows[i].verse;
-                              _tabs.index = 0;
-                              if (narrow) {
-                                _scaffold.currentState?.openEndDrawer();
-                              }
-                            }),
-                          ),
-                        ),
+                  ),
                 ),
               ],
             ),
@@ -448,20 +399,31 @@ class _ReaderScreenState extends State<ReaderScreen>
     );
     if (hit == null || !mounted) return;
     final v = hit.version;
-    if (v.language == 'eng' && v.hasText && v.id != english.id) {
-      english = v;
-      user.set('english', v.code);
-    } else if (hit.book.isOT && otOriginalChoices.contains(v.code)) {
+    final g = groupForVersion(v, bible);
+    if (g == VersionGroup.english && v.hasText && v.id != english.id) {
+      _setReading(v);
+    } else if (hit.book.isOT && g == VersionGroup.hebrewOt) {
       otOriginal = v.code;
       user.set('ot_original', v.code);
-    } else if (hit.book.isNT && ntOriginalChoices.contains(v.code)) {
+    } else if (hit.book.isOT && g == VersionGroup.greekOt) {
+      if (otOriginal == 'tahot') {
+        showLxx = true;
+        lxxCode = v.code;
+        user.set('show_lxx', '1');
+        user.set('lxx', v.code);
+      } else {
+        otOriginal = v.code;
+        user.set('ot_original', v.code);
+      }
+    } else if (hit.book.isNT && g == VersionGroup.greekNt) {
       ntOriginal = v.code;
       user.set('nt_original', v.code);
-    } else if (hit.book.isOT && lxxChoices.contains(v.code)) {
-      showLxx = true;
-      lxxCode = v.code;
-      user.set('show_lxx', '1');
-      user.set('lxx', v.code);
+    } else if (v.hasText) {
+      _setReading(v);
+    }
+    if (compareMode && !compareCodes.contains(v.code)) {
+      compareCodes = [...compareCodes, v.code];
+      _persistCompare();
     }
     goTo(hit.book, hit.ref.chapter, verse: hit.ref.verse);
   }
@@ -471,42 +433,319 @@ class _ReaderScreenState extends State<ReaderScreen>
     user.set('font_size', '$fontSize');
   });
 
-  Widget _versionMenu({
-    required String label,
-    required String? value,
-    required List<String> choices,
-    required ValueChanged<String> onChanged,
-  }) {
-    final items = choices.where(bible.versionByCode.containsKey).toList();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('$label: ', style: const TextStyle(fontSize: 13)),
-          DropdownButton<String>(
-            value: items.contains(value) ? value : null,
-            underline: const SizedBox(),
-            items: [
-              for (final c in items)
-                DropdownMenuItem(
-                  value: c,
-                  child: Text(
-                    _short(bible.versionByCode[c]!),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: (v) => v == null ? null : onChanged(v),
+  List<Version> get _compareVersions => [
+    for (final c in compareCodes) bible.versionByCode[c]!,
+  ];
+
+  void _ensureCompare() {
+    if (compareCodes.length >= 2) return;
+    final seen = <String>{};
+    final seed = <String>[
+      if (originalVersion != null) originalVersion!.code,
+      if (lxxVersion != null) lxxVersion!.code,
+      english.code,
+    ];
+    compareCodes = [
+      for (final c in seed)
+        if (seen.add(c)) c,
+    ];
+    if (compareCodes.length < 2) {
+      for (final v in bible.versions.where((v) => v.hasText || v.hasWords)) {
+        if (seen.add(v.code)) compareCodes.add(v.code);
+        if (compareCodes.length >= 2) break;
+      }
+    }
+    _persistCompare();
+  }
+
+  void _persistCompare() {
+    user.set('compare', compareMode ? '1' : '0');
+    user.set('compare_versions', compareCodes.join(','));
+  }
+
+  void _setReading(Version v) {
+    english = v;
+    user.set('english', v.code);
+    _swipeCode = v.code;
+  }
+
+  void _setOriginal(Version v) {
+    if (book.isNT) {
+      ntOriginal = v.code;
+      user.set('nt_original', v.code);
+    } else if (book.isOT) {
+      otOriginal = v.code;
+      user.set('ot_original', v.code);
+    } else {
+      dcOriginal = v.code;
+      user.set('dc_original', v.code);
+    }
+    _swipeCode = v.code;
+  }
+
+  List<VerseColumn> _columnsFor(PassageRow row, Version? orig, Version? lxx) {
+    if (compareMode) {
+      final versions = _compareVersions;
+      return [
+        for (var i = 0; i < versions.length; i++)
+          VerseColumn(
+            versions[i],
+            i < row.columns.length ? row.columns[i] : null,
+            showXrefs: i == versions.length - 1,
           ),
-        ],
+      ];
+    }
+    return [
+      if (orig != null) VerseColumn(orig, row.original),
+      if (lxx != null) VerseColumn(lxx, row.septuagint),
+      VerseColumn(english, row.english, showXrefs: true),
+    ];
+  }
+
+  List<Version> _headerVersions(Version? orig, Version? lxx) =>
+      compareMode ? _compareVersions : [?orig, ?lxx, english];
+
+  bool _showsVulgate(Version? orig, Version? lxx) =>
+      _headerVersions(orig, lxx).any((v) => bible.scheme(v) == 'Vulgate');
+
+  void _cycleFavourite(int delta) {
+    final usable = [
+      for (final code in favourites)
+        if (bible.versionByCode[code] != null &&
+            bible.booksOf(bible.versionByCode[code]!).contains(book.id) &&
+            (compareMode || bible.versionByCode[code]!.hasText))
+          code,
+    ];
+    if (usable.length < 2) return;
+    if (compareMode) {
+      final current = _swipeCode ?? compareCodes.first;
+      final slot = compareCodes.indexOf(current);
+      final at = slot < 0 ? 0 : slot;
+      final next = nextFavourite(
+        usable,
+        current,
+        delta,
+        skip: compareCodes.where((c) => c != compareCodes[at]).toSet(),
+      );
+      if (next == null) return;
+      setState(() {
+        compareCodes = placeCompare(compareCodes, at, next);
+        _swipeCode = next;
+        _persistCompare();
+        selectedWord = null;
+        _load();
+      });
+      _announce(next);
+      return;
+    }
+    final current = _swipeCode ?? english.code;
+    final next = nextFavourite(usable, current, delta);
+    if (next == null) return;
+    setState(() {
+      _setReading(bible.versionByCode[next]!);
+      selectedWord = null;
+      _load();
+    });
+    _announce(next);
+  }
+
+  void _announce(String code) {
+    final name = bible.versionByCode[code]?.name ?? code;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(name),
+          duration: const Duration(milliseconds: 900),
+        ),
+      );
+  }
+
+  Future<void> _openPicker({
+    required String? selected,
+    required ValueChanged<Version> onChosen,
+    bool textOnly = false,
+  }) async {
+    final entries = [
+      for (final v in bible.versions.where(
+        (v) => textOnly ? v.hasText : (v.hasText || v.hasWords),
+      ))
+        VersionEntry(
+          v,
+          groupForVersion(v, bible),
+          bible.booksOf(v).contains(book.id),
+        ),
+    ];
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => VersionPickerSheet(
+        entries: entries,
+        selectedCode: selected,
+        favourites: favourites,
+        onSelect: (code) {
+          Navigator.pop(ctx);
+          final v = bible.versionByCode[code];
+          if (v == null) return;
+          setState(() {
+            onChosen(v);
+            selectedWord = null;
+            _load();
+          });
+        },
+        onFavouritesChanged: (next) {
+          favourites = next;
+          user.set('favourites', next.join(','));
+        },
       ),
     );
   }
 
-  String _short(Version v) {
-    final n = v.name;
-    return n.length > 44 ? '${n.substring(0, 42)}...' : n;
+  Widget _chip(Version v, {required String slot}) {
+    return ActionChip(
+      key: Key('version-chip-$slot-${v.code}'),
+      visualDensity: VisualDensity.compact,
+      label: Text(shortVersion(v)),
+      tooltip: v.name,
+      onPressed: () => _openPicker(
+        selected: v.code,
+        textOnly: slot == 'reading',
+        onChosen: (picked) {
+          _swipeCode = picked.code;
+          if (compareMode) {
+            final i = compareCodes.indexOf(v.code);
+            if (i >= 0) {
+              compareCodes = placeCompare(compareCodes, i, picked.code);
+            }
+            _persistCompare();
+          } else if (slot == 'original') {
+            _setOriginal(picked);
+          } else if (slot == 'lxx') {
+            lxxCode = picked.code;
+            user.set('lxx', picked.code);
+          } else {
+            _setReading(picked);
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _versionBar(Version? orig, Version? lxx) {
+    final chips = <Widget>[
+      if (!compareMode) ...[
+        if (orig != null) _chip(orig, slot: 'original'),
+        if (book.isOT && otOriginal == 'tahot')
+          FilterChip(
+            key: const Key('version-lxx-toggle'),
+            visualDensity: VisualDensity.compact,
+            label: Text(showLxx ? 'LXX on' : 'LXX'),
+            selected: showLxx,
+            onSelected: (s) => setState(() {
+              showLxx = s;
+              user.set('show_lxx', s ? '1' : '0');
+              _load();
+            }),
+          ),
+        if (lxx != null) _chip(lxx, slot: 'lxx'),
+        _chip(english, slot: 'reading'),
+      ] else ...[
+        for (final v in _compareVersions)
+          InputChip(
+            key: Key('version-chip-compare-${v.code}'),
+            visualDensity: VisualDensity.compact,
+            label: Text(shortVersion(v)),
+            tooltip: v.name,
+            onPressed: () => _openPicker(
+              selected: v.code,
+              onChosen: (picked) {
+                final i = compareCodes.indexOf(v.code);
+                if (i >= 0) {
+                  compareCodes = placeCompare(compareCodes, i, picked.code);
+                }
+                _swipeCode = picked.code;
+                _persistCompare();
+              },
+            ),
+            onDeleted: compareCodes.length > 2
+                ? () => setState(() {
+                    compareCodes.remove(v.code);
+                    _persistCompare();
+                    selectedWord = null;
+                    _load();
+                  })
+                : null,
+          ),
+        ActionChip(
+          key: const Key('version-add'),
+          visualDensity: VisualDensity.compact,
+          avatar: const Icon(Icons.add, size: 18),
+          label: const Text('Add'),
+          onPressed: () => _openPicker(
+            selected: null,
+            onChosen: (picked) {
+              if (!compareCodes.contains(picked.code)) {
+                compareCodes = [...compareCodes, picked.code];
+              }
+              _swipeCode = picked.code;
+              _persistCompare();
+            },
+          ),
+        ),
+      ],
+      ActionChip(
+        key: const Key('version-compare-toggle'),
+        visualDensity: VisualDensity.compact,
+        avatar: Icon(
+          compareMode ? Icons.view_agenda : Icons.view_column,
+          size: 18,
+        ),
+        label: Text(compareMode ? 'Single' : 'Compare'),
+        onPressed: () => setState(() {
+          compareMode = !compareMode;
+          if (compareMode) _ensureCompare();
+          _persistCompare();
+          selectedWord = null;
+          _load();
+        }),
+      ),
+      IconButton(
+        tooltip: 'Smaller text',
+        visualDensity: VisualDensity.compact,
+        icon: const Icon(Icons.text_decrease),
+        onPressed: () => _font(-1),
+      ),
+      IconButton(
+        tooltip: 'Larger text',
+        visualDensity: VisualDensity.compact,
+        icon: const Icon(Icons.text_increase),
+        onPressed: () => _font(1),
+      ),
+      IconButton(
+        tooltip: 'Sources and licences',
+        visualDensity: VisualDensity.compact,
+        icon: const Icon(Icons.info_outline),
+        onPressed: () => showDialog(
+          context: context,
+          builder: (_) => CreditsDialog(bible: bible, user: user),
+        ),
+      ),
+    ];
+    return Material(
+      key: const Key('version-bar'),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: chips,
+        ),
+      ),
+    );
   }
 
   Widget _headers(Version? orig, Version? lxx) {
@@ -532,35 +771,44 @@ class _ReaderScreenState extends State<ReaderScreen>
             ),
           ),
         );
-    String? origNote;
-    if (orig?.code == 'tahot') origNote = 'Right to left. Verse rows follow the English (KJV) numbers; the Hebrew number is shown where it differs.';
-    if (orig?.code == 'tagnt') origNote = 'Words in NA28, from the TAGNT tagged text. Tap a word for its lexicon entry.';
-    if (orig != null && orig.scheme == 'LXX') origNote = 'Septuagint numbering, which differs from the English in places (for example most Psalms).';
+    String? noteFor(Version v, {required bool lxxColumn}) {
+      if (lxxColumn) {
+        return 'Septuagint numbering, not realigned: in Psalms and some other books it differs from the Hebrew and English.';
+      }
+      if (v.code == 'tahot') {
+        return 'Right to left. Verse rows follow the English (KJV) numbers; the Hebrew number is shown where it differs.';
+      }
+      if (v.code == 'tagnt') {
+        return 'Words in NA28, from the TAGNT tagged text. Tap a word for its lexicon entry.';
+      }
+      if (v.scheme == 'LXX') {
+        return 'Septuagint numbering, which differs from the English in places (for example most Psalms).';
+      }
+      if (bible.scheme(v) == 'Hebrew') {
+        return 'Hebrew numbering in this edition, placed in rows by KJV number.';
+      }
+      if (bible.scheme(v) == 'Vulgate') return vulgateNumberingNote;
+      if (bible.scheme(v) == 'KJV') return null;
+      return '${bible.scheme(v)} numbering, not realigned.';
+    }
+
+    final versions = _headerVersions(orig, lxx);
     return Container(
+      key: const Key('reader-headers'),
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(width: 52),
-          if (orig != null)
+          for (final v in versions)
             h(
-              orig.name,
-              note: origNote,
-              align: orig.rtl ? TextAlign.right : TextAlign.left,
+              v.name,
+              note: noteFor(
+                v,
+                lxxColumn: !compareMode && lxx != null && v.code == lxx.code,
+              ),
+              align: v.rtl ? TextAlign.right : TextAlign.left,
             ),
-          if (lxx != null)
-            h(
-              lxx.name,
-              note: 'Septuagint numbering, not realigned: in Psalms and some other books it differs from the Hebrew and English.',
-            ),
-          h(
-            english.name,
-            note: bible.scheme(english) == 'Hebrew'
-                ? 'Hebrew numbering in this edition, placed in rows by KJV number.'
-                : (bible.scheme(english) == 'KJV'
-                      ? null
-                      : '${bible.scheme(english)} numbering, not realigned.'),
-          ),
         ],
       ),
     );
@@ -617,5 +865,36 @@ class _ReaderScreenState extends State<ReaderScreen>
   void dispose() {
     _tabs.dispose();
     super.dispose();
+  }
+}
+
+/// Horizontal swipe changes the favourite version. Vertical movement still scrolls.
+class _SwipeVersions extends StatefulWidget {
+  final Widget child;
+  final ValueChanged<int> onSwipe;
+  const _SwipeVersions({super.key, required this.child, required this.onSwipe});
+
+  @override
+  State<_SwipeVersions> createState() => _SwipeVersionsState();
+}
+
+class _SwipeVersionsState extends State<_SwipeVersions> {
+  Offset? _start;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (e) => _start = e.position,
+      onPointerUp: (e) {
+        final start = _start;
+        _start = null;
+        if (start == null) return;
+        final d = e.position - start;
+        if (d.dx.abs() < 72 || d.dx.abs() < d.dy.abs() * 1.5) return;
+        widget.onSwipe(d.dx < 0 ? 1 : -1);
+      },
+      child: widget.child,
+    );
   }
 }

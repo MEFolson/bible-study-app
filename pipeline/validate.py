@@ -15,6 +15,18 @@ class Report:
     def add(self, name, ok, detail, samples=None, warn=False):
         self.checks.append(dict(check=name, status="PASS" if ok else ("WARN" if warn else "FAIL"), detail=detail, samples=(samples or [])[:15]))
 
+def _book_loss_allowlist():
+    path = EXPECTED / "book_loss_allowlist.tsv"
+    allow = {}
+    if not path.exists(): return allow
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"): continue
+        parts = line.split("\t")
+        if len(parts) != 3 or not parts[2].strip():
+            raise SystemExit(f"book allowlist needs version, book and a reason: {line}")
+        allow[(parts[0], parts[1])] = parts[2].strip()
+    return allow
+
 def counts(con, version):
     q = """SELECT b.code, COUNT(*), COUNT(DISTINCT v.chapter) FROM verse v JOIN version x ON x.id=v.version_id JOIN book b ON b.id=v.book_id
            WHERE x.code=? AND v.verse>0 GROUP BY b.code"""
@@ -72,7 +84,28 @@ def run(path, personal=False, build_log=None, write_baseline=False, report_stem=
             if exp.get(b) != allc[v].get(b): bad.append(f"{v} {b}: expected {exp.get(b)} got {allc[v].get(b)} (verses, chapters)")
     for v in base:
         if v not in versions: bad.append(f"{v}: in baseline but not built")
+    allow = _book_loss_allowlist()
+    # An allowlisted missing book does not fail the count check. The next check records it.
+    bad2 = []
+    for item in bad:
+        parts = item.split(":", 1)[0].split()
+        if len(parts) == 2 and "got None" in item and (parts[0], parts[1]) in allow:
+            continue
+        bad2.append(item)
+    bad = bad2
     R.add("Verse counts per book for every version vs expected table", not bad, f"{len(versions)} versions, {checked} version and book pairs checked, {len(bad)} mismatches", bad)
+
+    lost = []; allowed_hits = []
+    for v, books_expected in base.items():
+        if v not in versions: continue
+        have = allc.get(v, {})
+        for b in books_expected:
+            if b in have: continue
+            reason = allow.get((v, b))
+            if reason: allowed_hits.append(f"{v} {b}: {reason}")
+            else: lost.append(f"{v} {b}: whole book missing; restore it, or allowlist it with a reason")
+    R.add("No whole book disappeared without an allowlisted reason", not lost,
+          f"{len(lost)} missing, {len(allowed_hits)} allowlisted", lost)
 
     # 3. Hebrew vowel points, accents
     nolet = 0; missing = []; accents = collections.Counter(); per_book_words = collections.Counter(); total = 0

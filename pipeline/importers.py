@@ -1,5 +1,6 @@
 """All importers. Each returns a small stats dict for the build log. No text is Unicode normalised anywhere."""
-import csv, re, zipfile
+import csv, json, re, struct, zipfile, zlib
+from pathlib import Path
 from lxml import etree
 import books
 from db import BOOK_ID, add_version, add_source
@@ -48,15 +49,23 @@ def parse_usfm(text):
     return out
 
 SKIP_USFM = {"FRT", "BAK", "GLO", "OTH", "INT", "CNC", "TDX", "NDX", "XXA", "XXB", "XXC", "XXD", "XXE", "XXF", "XXG"}
-def import_usfm(con, zpath, code, name, language, scheme, source_id):
-    vid = add_version(con, code, name, language, scheme, source_id, True, False)
+def import_usfm(con, zpath, code, name, language, scheme, source_id, direction="ltr", books_only=None, strip_brackets=False, poetry_bars=False):
+    vid = add_version(con, code, name, language, scheme, source_id, True, False, direction=direction)
     rows = {}; dups = 0; unknown = set()
     with zipfile.ZipFile(zpath) as z:
         for nm in sorted(z.namelist()):
             if not nm.lower().endswith(".usfm"): continue
             for bk, ch, vs, ve, txt in parse_usfm(z.read(nm).decode("utf-8-sig")):
                 if bk in SKIP_USFM: continue
+                if books_only is not None and bk not in books_only: continue
                 if bk not in BOOK_ID: unknown.add(bk); continue
+                if strip_brackets:
+                    # The Clementine file marks quotations with [ ] that often start in one verse and end in another.
+                    txt = re.sub(r"\s+", " ", txt.replace("[", "").replace("]", "")).strip()
+                if poetry_bars:
+                    # LSV marks poetry lines with ||. A verse whose whole text is "-" is a placeholder in the source.
+                    txt = re.sub(r"\s*\|\|\s*", "\n", txt).strip()
+                    if txt == "-": continue
                 if vs == 0 and not txt: continue
                 key = (BOOK_ID[bk], ch, vs)
                 if key in rows:
@@ -142,15 +151,25 @@ def import_sblgnt(con):
 
 def import_byz(con):
     vid = add_version(con, "byz-rp2018", "Robinson Pierpont Byzantine Text 2018", "grc", "KJV", "byz-rp2018", True, True,
-        notes="Verse text is the accented Unicode edition. Words come from the unaccented Strong's and parsing files, as published.")
+        notes="Verse text is the 2018 accented Unicode edition. The 2018 tree no longer publishes the Strong's files, so the tagged words are the repository's rp2018-2023 parsing files. Luke 17:36 and Acts 8:37, 15:34 and 24:7 are blank in the 2018 text and are not inserted.")
     rows = []; words = []
+    text_verses = set(); word_verses = set(); blanks = set()
     for f in sorted(BYZ_TEXT.glob("*.csv")):
         if f.stem in ("PA", "ACT24"): continue  # alternate passages; the main files already hold these verses
         b = bid(f.stem)
         for r in csv.DictReader(open(f, encoding="utf-8-sig")):
-            rows.append((vid, b, int(r["chapter"]), int(r["verse"]), r["text"].strip()))
+            ch, vs = int(r["chapter"]), int(r["verse"])
+            text = r["text"].strip()
+            if not text:
+                blanks.add((f.stem, ch, vs))
+                continue
+            text_verses.add((f.stem, ch, vs))
+            rows.append((vid, b, ch, vs, text))
         wf = BYZ_WORDS / f.name
         for r in csv.DictReader(open(wf, encoding="utf-8-sig")):
+            ch, vs = int(r["chapter"]), int(r["verse"])
+            word_verses.add((f.stem, ch, vs))
+            if (f.stem, ch, vs) in blanks: continue
             toks = re.findall(r"\{[^}]*\}|\S+", r["text"]); pos = 0; cur = None
             for t in toks:
                 if t.startswith("{"):
@@ -161,6 +180,9 @@ def import_byz(con):
                     if cur: words.append(cur)
                     pos += 1; cur = [t, [], None, int(r["chapter"]), int(r["verse"]), pos, b]
             if cur: words.append(cur)
+    expected_blanks = {("LUK", 17, 36), ("ACT", 8, 37), ("ACT", 15, 34), ("ACT", 24, 7)}
+    if blanks != expected_blanks or text_verses != word_verses - blanks:
+        raise SystemExit(f"RP2018 text verses do not match rp2018-2023 Strong's: blanks {sorted(blanks)} text-only {sorted(text_verses - word_verses)} words-only {sorted(word_verses - text_verses - blanks)}")
     con.executemany("INSERT INTO verse(version_id,book_id,chapter,verse,text) VALUES (?,?,?,?,?)", rows)
     con.executemany("INSERT INTO word(version_id,book_id,chapter,verse,position,text_src,text,strong,strong_ids,morph) VALUES (?,?,?,?,?,?,?,?,?,?)",
         [(vid, w[6], w[3], w[4], w[5], w[0], w[0], " ".join(w[1]), " ".join(w[1]), w[2]) for w in words])
@@ -311,6 +333,122 @@ def import_xref(con):
         rows.append((*f, *a, *e, int(p[2]), "openbible-xref"))
     con.executemany("INSERT INTO crossref(from_book,from_chapter,from_verse,to_book,to_chapter,to_verse,to_end_book,to_end_chapter,to_end_verse,votes,source_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
     return dict(crossrefs=len(rows))
+
+# ---------------- Added open texts ----------------
+_OSIS_DROP = re.compile(r"<(note|milestone|title|figure)\b.*?</\1>|<note\b[^>]*/>", re.I | re.S)
+_OSIS_TAG = re.compile(r"<[^>]+>")
+
+def clean_osis(s):
+    s = _OSIS_DROP.sub("", s)
+    s = _OSIS_TAG.sub("", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+def import_peshitta(con):
+    """Syriac Peshitta NT, BFBS 1905, from the CrossWire zText module. The OT files in that zip are empty."""
+    vid = add_version(con, "peshitta", "Syriac Peshitta New Testament (BFBS 1905)", "syc", "KJV", "sword-peshitta", True, False, direction="rtl",
+        notes="Right to left Syriac script. The CrossWire module's Old Testament files are empty, so only the New Testament is imported.")
+    counts = {}
+    for code, ch, mx in con.execute("""SELECT b.code, v.chapter, MAX(v.verse) FROM verse v
+            JOIN version x ON x.id=v.version_id JOIN book b ON b.id=v.book_id
+            WHERE x.code='eng-kjv2006' AND b.testament='NT' AND v.verse>0 GROUP BY b.code, v.chapter"""):
+        counts.setdefault(code, {})[ch] = mx
+    refs = []
+    index = 2  # the KJV zText index keeps two testament-heading slots before Matthew
+    for code in books.NT_CODES:
+        chs = counts[code]
+        index += 1  # book title slot in the KJV zText index
+        for ch in range(1, max(chs) + 1):
+            index += 1  # chapter title slot
+            for vs in range(1, chs[ch] + 1):
+                refs.append((index, code, ch, vs))
+                index += 1
+    with zipfile.ZipFile(PESHITTA) as z:
+        bzv = z.read("modules/texts/ztext/peshitta/nt.bzv")
+        bzs = z.read("modules/texts/ztext/peshitta/nt.bzs")
+        bzz = z.read("modules/texts/ztext/peshitta/nt.bzz")
+    cache = {}
+    def block(n):
+        if n not in cache:
+            offset, size, _uc = struct.unpack_from("<III", bzs, n * 12)
+            cache[n] = zlib.decompress(bzz[offset:offset + size])
+        return cache[n]
+    rows = []
+    for index, code, ch, vs in refs:
+        buf_num, start, length = struct.unpack_from("<IIH", bzv, index * 10)
+        if length == 0: continue
+        text = clean_osis(block(buf_num)[start:start + length].decode("utf-8"))
+        if not text: continue
+        # Mark 9:50 is stored inside 9:49, after the verse-end mark and an inline 50.
+        embedded = re.match(r"^(.*?܀)\s+50\s+(\S.*)$", text)
+        if code == "MRK" and ch == 9 and vs == 49 and embedded:
+            rows.append((vid, bid(code), 9, 49, embedded.group(1).strip()))
+            rows.append((vid, bid(code), 9, 50, embedded.group(2).strip()))
+            continue
+        rows.append((vid, bid(code), ch, vs, text))
+    con.executemany("INSERT INTO verse(version_id,book_id,chapter,verse,text) VALUES (?,?,?,?,?)", rows)
+    return dict(version="peshitta", verses=len(rows))
+
+_SEFARIA_OK = {"Public Domain": "PD", "CC0": "CC0", "CC-BY": "CC-BY-4.0", "CC-BY-SA": "CC-BY-SA-4.0"}
+
+def import_restored_nehemiah(con):
+    """Insert Nehemiah for the three English Septuagints whose current eBible zip dropped it.
+
+    The verses are the ones shipped in v1.0.0. Brenton's current zip still has a 23-chapter
+    Ezra, so those chapters stay Ezra; the separate Nehemiah book is restored beside it.
+    """
+    root = Path(__file__).resolve().parent / "restored" / "nehemiah"
+    inserted = {}
+    for path in sorted(root.glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        code = data["version"]
+        row = con.execute("SELECT id FROM version WHERE code=?", (code,)).fetchone()
+        if row is None:
+            raise SystemExit(f"restored Nehemiah: {code} was not imported")
+        vid, book = row[0], BOOK_ID["NEH"]
+        have = con.execute("SELECT COUNT(*) FROM verse WHERE version_id=? AND book_id=? AND verse>0", (vid, book)).fetchone()[0]
+        if have:
+            raise SystemExit(f"{code} already has {have} Nehemiah verses; refusing to add the restored text on top")
+        verses = data["verses"]
+        if len(verses) != 389 or len({v["chapter"] for v in verses}) != 13:
+            raise SystemExit(f"{code} restored Nehemiah is {len(verses)} verses, not 389 in 13 chapters")
+        con.executemany("INSERT INTO verse(version_id,book_id,chapter,verse,text) VALUES (?,?,?,?,?)",
+            [(vid, book, v["chapter"], v["verse"], v["text"]) for v in verses])
+        inserted[code] = len(verses)
+    if set(inserted) != {"eng-Brenton", "eng-lxx2012", "eng-uk-lxx2012"}:
+        raise SystemExit(f"restored Nehemiah files are {sorted(inserted)}")
+    return dict(restored_nehemiah=inserted)
+
+def import_sefaria_version(con, folder, code, name, source_id, notes):
+    """One targum version from the JSON files written by pipeline/sefaria.py. Refuses a file whose licence is not open."""
+    vid = add_version(con, code, name, "arc", "Hebrew", source_id, True, False, direction="rtl", notes=notes)
+    rows = []; seen = set()
+    root = SEFARIA / folder
+    files = sorted(root.glob("*.json"))
+    if not files: raise SystemExit(f"{code}: no files in {root}")
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        lic = data.get("license")
+        if lic not in _SEFARIA_OK: raise SystemExit(f"{code} {path.name}: licence {lic!r} is not open for the default build")
+        book = data["book"]
+        for c, chapter in enumerate(data["chapters"], start=1):
+            for v, text in enumerate(chapter, start=1):
+                if not text: continue
+                key = (bid(book), c, v)
+                if key in seen: raise SystemExit(f"{code}: duplicate {book} {c}:{v}")
+                seen.add(key)
+                rows.append((vid, *key, text))
+    con.executemany("INSERT INTO verse(version_id,book_id,chapter,verse,text) VALUES (?,?,?,?,?)", rows)
+    return dict(version=code, verses=len(rows), books=len(files))
+
+def import_sefaria(con):
+    return [
+        import_sefaria_version(con, "jonathan", "targum-jonathan", "Targum Jonathan on the Prophets", "sefaria-jonathan",
+            "Aramaic, right to left, Hebrew (Masoretic) verse numbers. Sefaria version title Mikraot Gedolot, licence Public Domain, for every prophetic book."),
+        import_sefaria_version(con, "writings", "targum-writings", "Targums on the Writings", "sefaria-writings",
+            "Aramaic, right to left, Hebrew verse numbers. Psalms, Proverbs, Job, Song of Songs, Ruth, Lamentations, Ecclesiastes and Esther are the Sefaria Mikraot Gedolot text (Public Domain). Chronicles is the Sefaria Wikisource Aramaic Targum (Public Domain). Daniel, Ezra and Nehemiah have no targum on Sefaria."),
+        import_sefaria_version(con, "onkelos", "onkelos", "Targum Onkelos", "sefaria-onkelos",
+            "Aramaic, vocalized according to the Yemenite Taj, right to left, Hebrew verse numbers. Sefaria licence CC-BY-SA. The CC-BY-NC Onkelos editions on Sefaria are not used."),
+    ]
 
 def import_tvtms(con):
     rows = []; on = False

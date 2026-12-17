@@ -6,6 +6,7 @@ class Fonts {
   static const hebrew = 'EzraSIL';
   static const greek = 'Gentium';
   static const latin = 'Gentium';
+  static const syriac = 'NotoSansSyriac';
 }
 
 class TextStyles {
@@ -27,10 +28,18 @@ class TextStyles {
     height: 1.5,
     color: Colors.black,
   );
+  static TextStyle syriac(double size) => TextStyle(
+    fontFamily: Fonts.syriac,
+    fontSize: size * 1.2,
+    height: 1.8,
+    color: Colors.black,
+  );
 
   static TextStyle forLanguage(String lang, double size) => switch (lang) {
-    'hbo' => hebrew(size * 1.35),
+    'hbo' || 'heb' || 'arc' => hebrew(size * 1.35),
     'grc' => greek(size * 1.05),
+    'syc' || 'syr' => syriac(size),
+    'lat' => english(size),
     _ => english(size),
   };
 }
