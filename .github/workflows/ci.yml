@@ -68,4 +68,14 @@ jobs:
         run: flutter test --coverage
 
       - name: Build debug APK
-        run: flutter build apk --debug
+        run: |
+          set -euo pipefail
+          # Maven Central sometimes answers 429 while Gradle fetches Kotlin.
+          for attempt in 1 2 3 4 5; do
+            if flutter build apk --debug; then
+              exit 0
+            fi
+            echo "debug APK build failed on attempt ${attempt}; waiting before retry"
+            sleep $((attempt * 30))
+          done
+          exit 1
