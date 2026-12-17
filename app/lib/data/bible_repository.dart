@@ -169,7 +169,10 @@ class BibleRepository {
   /// through TAHOT's own alt_ref data; other schemes are shown with their own numbers.
   Map<int, Cell> textCells(Version v, int book, int chapter) {
     final out = <int, Cell>{};
-    if (scheme(v) == 'Hebrew') {
+    // Hebrew numbering is an Old Testament map (TAHOT alt_ref). A Hebrew-numbered
+    // edition's New Testament, such as the Orthodox Jewish Bible, keeps the
+    // ordinary verse numbers and is read directly.
+    if (scheme(v) == 'Hebrew' && (bookById[book]?.isOT ?? false)) {
       final refs = _hebrewRefs(book, chapter);
       if (refs.isEmpty) return out;
       final chapters = refs.keys.map((r) => r.chapter).toSet().join(',');
@@ -283,19 +286,28 @@ class BibleRepository {
     required Version english,
     Version? original,
     Version? septuagint,
+    List<Version>? columns,
   }) {
     final rows = <int, PassageRow>{};
     PassageRow row(int v) => rows.putIfAbsent(v, () => PassageRow(v));
-    textCells(english, book, chapter).forEach((v, c) => row(v).english = c);
-    if (original != null) {
-      cells(original, book, chapter).forEach((v, c) => row(v).original = c);
-    }
-    if (septuagint != null) {
-      textCells(
-        septuagint,
-        book,
-        chapter,
-      ).forEach((v, c) => row(v).septuagint = c);
+    if (columns != null && columns.isNotEmpty) {
+      final maps = [for (final v in columns) cells(v, book, chapter)];
+      final verses = <int>{for (final m in maps) ...m.keys};
+      for (final v in verses) {
+        row(v).columns = [for (final m in maps) m[v]];
+      }
+    } else {
+      textCells(english, book, chapter).forEach((v, c) => row(v).english = c);
+      if (original != null) {
+        cells(original, book, chapter).forEach((v, c) => row(v).original = c);
+      }
+      if (septuagint != null) {
+        textCells(
+          septuagint,
+          book,
+          chapter,
+        ).forEach((v, c) => row(v).septuagint = c);
+      }
     }
     for (final r in db.select(
       'SELECT from_verse, COUNT(*) AS n FROM crossref WHERE from_book = ? AND from_chapter = ? GROUP BY from_verse',
@@ -386,7 +398,9 @@ class BibleRepository {
   /// Text of one KJV numbered verse in a version, for previews.
   String? verseText(Version v, Ref ref) {
     var own = ref;
-    if (scheme(v) == 'Hebrew') own = kjvToHeb[ref] ?? ref;
+    if (scheme(v) == 'Hebrew' && (bookById[ref.book]?.isOT ?? false)) {
+      own = kjvToHeb[ref] ?? ref;
+    }
     return db.select(
           'SELECT text FROM verse WHERE version_id = ? AND book_id = ? AND chapter = ? AND verse = ?',
           [v.id, own.book, own.chapter, own.verse],

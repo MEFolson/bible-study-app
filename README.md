@@ -49,10 +49,13 @@ If any check fails, the build exits with code 1 and the database is renamed `*.f
 
 Tables: `source` (credits and licences), `version`, `book`, `verse`, `word` (tagged words), `word_strong`, `lexicon`, `crossref`, `versification_map`, `version_source`, `meta`, and `verse_fts` (search index).
 
-* 34 public domain or openly licensed English editions from eBible.org. A 35th download, Basic English, is public domain in the US only and goes into the personal build alone.
+* 36 public domain or openly licensed English editions from eBible.org, including the Literal Standard Version (CC BY-SA 4.0) and the Orthodox Jewish Bible (CC BY 4.0, shown on King James rows by the Hebrew verse map). A 37th download, Basic English, is public domain in the US only and goes into the personal build alone.
 * TAHOT Hebrew: every word with pointed and accented text exactly as published in `text_src`, a display form in `text` (only the morpheme dividers `/` and `\` removed), lemma, Strong's ids and morphology. Verse text is built from those words. No Unicode normalisation is ever applied.
-* Greek New Testament: TAGNT tagged words, SBLGNT text, Robinson Pierpont Byzantine 2018 (text and tagged words) and Nestle 1904 (text and tagged words).
+* Greek New Testament: TAGNT tagged words, SBLGNT text, Robinson Pierpont Byzantine 2018 (text and tagged words), Nestle 1904 (text and tagged words), the Textus Receptus, Tischendorf's 8th edition, and the 1904 Patriarchal text.
 * Septuagint: Brenton Greek (public domain) and Swete from First1KGreek (CC BY SA 4.0), with the corrected books from the sleeptillseven repository used where available. Old Greek forms of Daniel, Susanna and Bel are a separate version, `swete-og`.
+* Syriac Peshitta New Testament (BFBS 1905, public domain) in Syriac script, right to left.
+* Aramaic targums from Sefaria: Onkelos (CC BY-SA, Yemenite Taj), Jonathan on the Prophets (public domain), and the targums on the Writings (public domain). Hebrew verse numbers.
+* Delitzsch Hebrew New Testament (public domain). The Clementine Vulgate (public domain), in Vulgate numbering.
 * Lexicons: STEP TBESH and TBESG, and Open Scriptures Strong's Hebrew and Greek.
 * OpenBible.info cross references and the STEP TVTMS versification table.
 
@@ -83,7 +86,7 @@ Empty verse rows are reported as a warning only.
 * Brenton Greek lacks 1 Samuel 17:12 to 31 and some other verses compared with Brenton English (21 in total; see the differences file).
 * Some extended Strong's ids in TAHOT and TAGNT are not in TBESH or TBESG and resolve only to their base number. The report lists them.
 * Some editions have empty verse rows where the translation omits a verse but keeps its number.
-* Non commercial sources (such as the Peshitta) are not implemented in any build.
+* Non commercial sources are not in the default build. The ETCBC Peshitta Old Testament is CC BY-NC and is not included. The Syriac New Testament that is included is the 1905 British and Foreign Bible Society text from the CrossWire module, which that module marks as public domain. NIV, ESV, NKJV and NASB are not included.
 
 ## Licence
 

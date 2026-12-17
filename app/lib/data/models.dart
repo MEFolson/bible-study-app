@@ -81,6 +81,9 @@ class Cell {
 class PassageRow {
   final int verse; // 0 means a Psalm title
   Cell? original, septuagint, english;
+
+  /// Parallel columns when compare mode is on, in the same order as the chosen versions.
+  List<Cell?> columns = [];
   int xrefCount = 0;
   PassageRow(this.verse);
 }

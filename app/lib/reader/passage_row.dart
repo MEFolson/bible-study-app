@@ -3,13 +3,21 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../settings/text_styles.dart';
+import 'version_groups.dart';
 
 const maqaf = '\u05BE';
 
+/// One version's text inside a verse row.
+class VerseColumn {
+  final Version version;
+  final Cell? cell;
+  final bool showXrefs;
+  const VerseColumn(this.version, this.cell, {this.showXrefs = false});
+}
+
 class PassageRowView extends StatelessWidget {
   final PassageRow row;
-  final Version? original, septuagint;
-  final Version english;
+  final List<VerseColumn> columns;
   final double fontSize;
 
   /// Phone layout: cells one above another instead of side by side.
@@ -22,9 +30,7 @@ class PassageRowView extends StatelessWidget {
   const PassageRowView({
     super.key,
     required this.row,
-    required this.original,
-    required this.septuagint,
-    required this.english,
+    required this.columns,
     required this.fontSize,
     this.stacked = false,
     required this.selected,
@@ -74,32 +80,31 @@ class PassageRowView extends StatelessWidget {
               ),
               ...(() {
                 final cells = <Widget>[
-                  if (original != null) _cell(original!, row.original),
-                  if (septuagint != null) _cell(septuagint!, row.septuagint),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _cell(english, row.english),
-                      if (row.xrefCount > 0)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: InkWell(
-                              onTap: onXrefTap,
-                              child: Text(
-                                '${row.xrefCount} cross references',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.primary,
-                                  decoration: TextDecoration.underline,
+                  for (final col in columns)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _cell(context, col.version, col.cell),
+                        if (col.showXrefs && row.xrefCount > 0)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: InkWell(
+                                onTap: onXrefTap,
+                                child: Text(
+                                  '${row.xrefCount} cross references',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.primary,
+                                    decoration: TextDecoration.underline,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ];
                 return stacked
                     ? [
@@ -120,7 +125,7 @@ class PassageRowView extends StatelessWidget {
     );
   }
 
-  Widget _cell(Version v, Cell? c) {
+  Widget _cell(BuildContext context, Version v, Cell? c) {
     final style = TextStyles.forLanguage(v.language, fontSize);
     final dir = v.rtl ? TextDirection.rtl : TextDirection.ltr;
     Widget body;
@@ -147,16 +152,31 @@ class PassageRowView extends StatelessWidget {
     } else {
       body = SelectableText(c.text!, textDirection: dir, style: style);
     }
+    final label =
+        v.language == 'hbo' || v.language == 'heb' || v.language == 'arc'
+        ? 'Hebrew'
+        : 'This edition';
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Directionality(
         textDirection: dir,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (stacked)
+              Text(
+                shortVersion(v),
+                key: Key('verse-label-${v.code}'),
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
             if (c?.ownRef != null)
               Text(
-                '${v.language == 'hbo' ? 'Hebrew' : 'This edition'} ${c!.ownRef}',
+                '$label ${c!.ownRef}',
                 textDirection: TextDirection.ltr,
                 style: const TextStyle(fontSize: 11, color: Colors.black54),
               ),

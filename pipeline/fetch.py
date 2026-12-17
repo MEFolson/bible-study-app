@@ -3,6 +3,7 @@ Run: python3 pipeline/fetch.py   (network needed only here; the build itself is 
 import hashlib, json, subprocess, sys, urllib.request, zipfile
 from paths import *
 from sources import EBIBLE_EN
+from sefaria import ensure as ensure_sefaria
 RAW = "https://raw.githubusercontent.com"
 STEPD = RAW + "/STEPBible/STEPBible-Data/master/"
 FILES = {
@@ -24,6 +25,9 @@ FILES = {
 }
 for vid, _ in EBIBLE_EN:
     FILES[f"ebible/{vid}_usfm.zip"] = f"https://ebible.org/Scriptures/{vid}_usfm.zip"
+for vid in ("englsv", "engojb", "grctr", "grc-tisch", "grcbyz", "latVUC", "heb"):
+    FILES[f"ebible/{vid}_usfm.zip"] = f"https://ebible.org/Scriptures/{vid}_usfm.zip"
+FILES["sword/Peshitta.zip"] = "https://www.crosswire.org/ftpmirror/pub/sword/packages/rawzip/Peshitta.zip"
 REPOS = {  # dir: (url, sparse path or None)
  "sblgnt_repo": ("https://github.com/Faithlife/SBLGNT", None),
  "byz_repo": ("https://github.com/byztxt/byzantine-majority-text", None),
@@ -38,6 +42,7 @@ def sha(p):
         for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
     return h.hexdigest()
 def main():
+    FILES.update(ensure_sefaria(DL))
     for rel, url in FILES.items():
         p = DL / rel
         if not p.exists():

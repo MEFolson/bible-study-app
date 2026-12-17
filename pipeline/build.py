@@ -11,9 +11,22 @@ sys.path.insert(0, str(Path(__file__).parent))
 import db, importers, validate
 from paths import *
 from sources import SOURCES, EBIBLE_EN, US_ONLY
+from books import NT_CODES
 
-LANG_SCHEME = {"engjps": "Hebrew", "englee": "Hebrew", "engmet": "Hebrew", "engoke": "Hebrew", "eng-Brenton": "LXX", "englxxup": "LXX",
-               "eng-lxx2012": "LXX", "eng-uk-lxx2012": "LXX", "engDRA": "Vulgate", "engWycliffe": "Vulgate"}
+LANG_SCHEME = {"engjps": "Hebrew", "englee": "Hebrew", "engmet": "Hebrew", "engoke": "Hebrew", "engojb": "Hebrew",
+               "eng-Brenton": "LXX", "englxxup": "LXX", "eng-lxx2012": "LXX", "eng-uk-lxx2012": "LXX",
+               "engDRA": "Vulgate", "engWycliffe": "Vulgate", "latVUC": "Vulgate"}
+
+# (code, name, language, scheme, direction, NT books only)
+EXTRA_USFM = [
+    ("englsv", "Literal Standard Version", "eng", "KJV", "ltr", False),
+    ("engojb", "Orthodox Jewish Bible", "eng", "Hebrew", "ltr", False),
+    ("grctr", "Greek Textus Receptus", "grc", "KJV", "ltr", False),
+    ("grc-tisch", "Tischendorf Greek New Testament (8th edition)", "grc", "KJV", "ltr", False),
+    ("grcbyz", "1904 Patriarchal Greek New Testament", "grc", "KJV", "ltr", False),
+    ("latVUC", "Clementine Vulgate (1598)", "lat", "Vulgate", "ltr", False),
+    ("heb", "Delitzsch Hebrew New Testament", "heb", "KJV", "rtl", True),
+]
 
 def fold(s):
     """Search key only. Same function must be used on queries in the app."""
@@ -47,6 +60,11 @@ def main():
         if vid in US_ONLY and not a.personal: continue
         src("ebible-" + vid, f"ebible/{vid}_usfm.zip")
         log.append(importers.import_usfm(con, EBIBLE / f"{vid}_usfm.zip", vid, name, "eng", LANG_SCHEME.get(vid, "KJV"), "ebible-" + vid))
+    for vid, name, lang, scheme, direction, nt_only in EXTRA_USFM:
+        src("ebible-" + vid, f"ebible/{vid}_usfm.zip")
+        log.append(importers.import_usfm(con, EBIBLE / f"{vid}_usfm.zip", vid, name, lang, scheme, "ebible-" + vid,
+            direction=direction, books_only=set(NT_CODES) if nt_only else None))
+    src("sword-peshitta", "sword/Peshitta.zip")
     # Original languages
     log.append(importers.import_tahot(con))
     log.append(importers.import_tagnt(con))
@@ -55,6 +73,11 @@ def main():
     log.append(importers.import_n1904(con))
     log.append(importers.import_usfm(con, GRCBRENT, "grcbrent", "Septuagint, Brenton Greek (1851)", "grc", "LXX", "ebible-grcbrent"))
     log.append(importers.import_swete(con))
+    for sid in ("sefaria-jonathan", "sefaria-writings", "sefaria-onkelos"):
+        src(sid)
+    for item in importers.import_sefaria(con):
+        log.append(item)
+    log.append(importers.import_peshitta(con))
     if a.personal:
         src("eliranwong-swete", "swete_words.csv"); log.append(importers.import_swete_gpl(con))
     # Lexicons, cross references, versification
