@@ -3,15 +3,14 @@
 # Replaces the published v1.0.0 database. Does not publish a release.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-python3 - <<'PY'
-import importlib.util, subprocess, sys
-if importlib.util.find_spec("lxml") is None:
-    cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "lxml"]
-    if subprocess.call(cmd) != 0:
-        subprocess.check_call(cmd + ["--user", "--break-system-packages"])
-import lxml
-print("lxml", lxml.__file__)
-PY
+if ! python3 -c 'import lxml' >/dev/null 2>&1; then
+  python3 -m pip install --user --disable-pip-version-check lxml \
+    || python3 -m pip install --user --disable-pip-version-check --break-system-packages lxml
+fi
+# A user install is not visible to a process that started before the folder existed.
+USER_SITE="$(python3 -c 'import site; print(site.getusersitepackages())')"
+export PYTHONPATH="${USER_SITE}${PYTHONPATH:+:$PYTHONPATH}"
+python3 -c 'import lxml; print("lxml", lxml.__file__)'
 python3 pipeline/fetch.py
 python3 pipeline/build.py
 python3 - <<'PY'
