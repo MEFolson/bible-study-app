@@ -2,17 +2,16 @@
 
 The Flutter reader is in `app/` (that is the Flutter project — run `flutter` commands from there). See `app/README.md` for how to run it on Windows, and `MOBILE.md` for Android and iPhone.
 
-A ready-made `bible.sqlite` is attached to the GitHub release as `bible.sqlite.gz`. To unpack it and prepare Android/iOS builds or `flutter test`:
+A ready-made `bible.sqlite` from the v1.0.0 release does not contain the texts added in 1.0.3. CI and the TestFlight workflow build the database from this branch with `pipeline/fetch.py` and `pipeline/build.py`. To do that yourself:
 
 ```
-mkdir -p data/build
-curl -L -o data/build/bible.sqlite.gz \
-  https://github.com/MEFolson/bible-study-app/releases/download/v1.0.0/bible.sqlite.gz
-gzip -dc data/build/bible.sqlite.gz > data/build/bible.sqlite
+python3 -m pip install lxml
+python3 pipeline/fetch.py
+python3 pipeline/build.py
 cd app && python3 tool/pack_db.py
 ```
 
-To rebuild the database from the original sources instead, use the pipeline below. It turns the raw downloads in `src/dl` into one SQLite file, `data/build/bible.sqlite`, and validates it. Building needs no network access. Only `fetch.py` goes online, and only to download sources that are missing.
+The older release file is still at `https://github.com/MEFolson/bible-study-app/releases/download/v1.0.0/bible.sqlite.gz` if you only need the 1.0.0 texts.
 
 ## Rebuild
 
@@ -86,6 +85,7 @@ Empty verse rows are reported as a warning only.
 * Brenton Greek lacks 1 Samuel 17:12 to 31 and some other verses compared with Brenton English (21 in total; see the differences file).
 * Some extended Strong's ids in TAHOT and TAGNT are not in TBESH or TBESG and resolve only to their base number. The report lists them.
 * Some editions have empty verse rows where the translation omits a verse but keeps its number.
+* The current eBible files for Brenton English and both LXX2012 editions do not include Nehemiah. The current SBL Greek New Testament text file does not include John 7:53 to 8:11. The Robinson-Pierpont repository moved the 2018 files; the verse text is `editions/rp2018/csv/accented/no-variants`, and the Strong's files now published beside it are the rp2018-2023 parsing set.
 * Non commercial sources are not in the default build. The ETCBC Peshitta Old Testament is CC BY-NC and is not included. The Syriac New Testament that is included is the 1905 British and Foreign Bible Society text from the CrossWire module, which that module marks as public domain. NIV, ESV, NKJV and NASB are not included.
 
 ## Licence

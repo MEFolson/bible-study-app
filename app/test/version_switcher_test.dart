@@ -183,6 +183,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('verse-label-latVUC')), findsOneWidget);
       expect(find.text('In principio erat Verbum.'), findsOneWidget);
+      expect(find.byKey(const Key('vulgate-numbering-note')), findsOneWidget);
+      expect(find.text(vulgateNumberingNote), findsWidgets);
 
       tester.view.physicalSize = const Size(1200, 900);
       await tester.pumpAndSettle();

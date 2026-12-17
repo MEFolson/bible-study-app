@@ -48,7 +48,7 @@ def parse_usfm(text):
     return out
 
 SKIP_USFM = {"FRT", "BAK", "GLO", "OTH", "INT", "CNC", "TDX", "NDX", "XXA", "XXB", "XXC", "XXD", "XXE", "XXF", "XXG"}
-def import_usfm(con, zpath, code, name, language, scheme, source_id, direction="ltr", books_only=None):
+def import_usfm(con, zpath, code, name, language, scheme, source_id, direction="ltr", books_only=None, strip_brackets=False):
     vid = add_version(con, code, name, language, scheme, source_id, True, False, direction=direction)
     rows = {}; dups = 0; unknown = set()
     with zipfile.ZipFile(zpath) as z:
@@ -58,6 +58,9 @@ def import_usfm(con, zpath, code, name, language, scheme, source_id, direction="
                 if bk in SKIP_USFM: continue
                 if books_only is not None and bk not in books_only: continue
                 if bk not in BOOK_ID: unknown.add(bk); continue
+                if strip_brackets:
+                    # The Clementine file marks quotations with [ ] that often start in one verse and end in another.
+                    txt = re.sub(r"\s+", " ", txt.replace("[", "").replace("]", "")).strip()
                 if vs == 0 and not txt: continue
                 key = (BOOK_ID[bk], ch, vs)
                 if key in rows:
@@ -143,7 +146,7 @@ def import_sblgnt(con):
 
 def import_byz(con):
     vid = add_version(con, "byz-rp2018", "Robinson Pierpont Byzantine Text 2018", "grc", "KJV", "byz-rp2018", True, True,
-        notes="Verse text is the accented Unicode edition. Words come from the unaccented Strong's and parsing files, as published.")
+        notes="Verse text is the 2018 accented Unicode edition. The 2018 tree no longer publishes the Strong's files, so the tagged words are the repository's rp2018-2023 parsing files.")
     rows = []; words = []
     for f in sorted(BYZ_TEXT.glob("*.csv")):
         if f.stem in ("PA", "ACT24"): continue  # alternate passages; the main files already hold these verses

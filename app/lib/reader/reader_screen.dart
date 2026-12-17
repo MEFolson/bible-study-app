@@ -295,6 +295,18 @@ class _ReaderScreenState extends State<ReaderScreen>
             child: Column(
               children: [
                 _versionBar(orig, lxx),
+                if (_showsVulgate(orig, lxx))
+                  Padding(
+                    key: const Key('vulgate-numbering-note'),
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                    child: Text(
+                      vulgateNumberingNote,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 if (!narrow) _headers(orig, lxx),
                 if (!narrow) const Divider(height: 1),
                 Expanded(
@@ -489,6 +501,9 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   List<Version> _headerVersions(Version? orig, Version? lxx) =>
       compareMode ? _compareVersions : [?orig, ?lxx, english];
+
+  bool _showsVulgate(Version? orig, Version? lxx) =>
+      _headerVersions(orig, lxx).any((v) => bible.scheme(v) == 'Vulgate');
 
   void _cycleFavourite(int delta) {
     final usable = [
@@ -757,6 +772,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       if (bible.scheme(v) == 'Hebrew') {
         return 'Hebrew numbering in this edition, placed in rows by KJV number.';
       }
+      if (bible.scheme(v) == 'Vulgate') return vulgateNumberingNote;
       if (bible.scheme(v) == 'KJV') return null;
       return '${bible.scheme(v)} numbering, not realigned.';
     }

@@ -66,7 +66,7 @@ Notes are written to a separate `user.sqlite` in the app's support folder, under
   * Old Testament: Hebrew (STEP TAHOT) right to left, with vowel points and accents exactly as stored. An optional Septuagint column (Brenton Greek, Swete, or Swete Old Greek) can be switched on.
   * New Testament: TAGNT words that are in NA28 (default), SBLGNT, Robinson Pierpont Byzantine 2018, or Nestle 1904.
   * Deuterocanonical books: Brenton Greek.
-* English: any of the 34 English texts in the database. Berean Standard Bible is the default.
+* English: any of the 36 English texts in the database. Berean Standard Bible is the default.
 * Rows follow KJV verse numbers. Hebrew verses with different numbering (for example Malachi 3:19 to 24, which is Malachi 4:1 to 6 in English, and Psalm titles) are placed in the matching English row, using TAHOT's own alternative reference data, and labelled with their Hebrew number. Septuagint columns keep their own numbering and say so in the column header.
 * Tap a Hebrew or Greek word (TAHOT, TAGNT, Byzantine, Nestle 1904) to see its transliteration, word gloss, lemma, morphology and Strong's numbers, with the entry from STEP TBESH or TBESG and from Open Scriptures Strong's. If an extended Strong's id is missing from the STEP lexicon, the panel says so and shows the base number entry. The panel also shows the word exactly as published, with its / and \ morpheme dividers.
 * Cross references: each verse shows how many it has. Tap the count or the verse number to list them (OpenBible.info, ordered by votes, with a preview in your English version). Tap one to jump there.

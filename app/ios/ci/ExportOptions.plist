@@ -15,6 +15,6 @@
 	<key>manageAppVersionAndBuildNumber</key>
 	<false/>
 	<key>testFlightInternalTestingOnly</key>
-	<false/>
+	<__INTERNAL_ONLY__/>
 </dict>
 </plist>

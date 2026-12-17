@@ -35,7 +35,7 @@ void main() {
       await run();
       expect(calls.length, n, reason: 'second launch must not copy again');
       final bible = BibleRepository.open(path);
-      expect(bible.englishVersions.length, 34);
+      expect(bible.englishVersions.length, 36);
       bible.close();
       // ignore: avoid_print
       print('unpacked $n parts in $firstMs ms on the build box');

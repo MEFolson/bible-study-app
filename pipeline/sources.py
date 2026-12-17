@@ -73,7 +73,7 @@ SOURCES = {
     licence_quote="Public Domain"),
  "ebible-latVUC": dict(name="Clementine Vulgate 1598 (eBible.org latVUC)", licence_class="PD", licence_url="https://ebible.org/latVUC/copyright.htm",
     url="https://ebible.org/Scriptures/latVUC_usfm.zip",
-    credit="Clementine Vulgate of 1598. Public domain. The Glossa Ordinaria printed in the eBible file is kept out of the verse text (it is in the footnotes). Digital text courtesy of eBible.org. Vulgate numbering is not realigned to the King James numbers.",
+    credit="Clementine Vulgate of 1598. Public domain. The Glossa Ordinaria in the footnotes is not shown, and the square brackets the file uses to mark quotations are removed. Digital text courtesy of eBible.org. Vulgate numbering is not realigned: in the Psalms, Vulgate Psalm 22 is Hebrew Psalm 23.",
     licence_quote="Public Domain"),
  "ebible-heb": dict(name="Delitzsch Hebrew New Testament (eBible.org heb)", licence_class="PD", licence_url="https://ebible.org/heb/copyright.htm",
     url="https://ebible.org/Scriptures/heb_usfm.zip",

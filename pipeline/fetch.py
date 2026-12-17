@@ -1,6 +1,6 @@
 """Download every raw source into src/dl if missing, then write src/dl/MANIFEST.json with sha256 and git commits.
 Run: python3 pipeline/fetch.py   (network needed only here; the build itself is offline)"""
-import hashlib, json, subprocess, sys, urllib.request, zipfile
+import hashlib, json, subprocess, sys, time, urllib.request, zipfile
 from paths import *
 from sources import EBIBLE_EN
 from sefaria import ensure as ensure_sefaria
@@ -41,13 +41,38 @@ def sha(p):
     with open(p, "rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
     return h.hexdigest()
+def download(url, dest):
+    dest = Path(dest)
+    tmp = dest.with_name(dest.name + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "ZagrosBibleStudy/1.0.3 (source fetch)"})
+    with urllib.request.urlopen(req, timeout=300) as r, open(tmp, "wb") as f:
+        while True:
+            block = r.read(1 << 20)
+            if not block:
+                break
+            f.write(block)
+    tmp.replace(dest)
+
 def main():
     FILES.update(ensure_sefaria(DL))
     for rel, url in FILES.items():
         p = DL / rel
         if not p.exists():
-            p.parent.mkdir(parents=True, exist_ok=True); print("download", rel)
-            urllib.request.urlretrieve(url, p)
+            p.parent.mkdir(parents=True, exist_ok=True); print("download", rel, flush=True)
+            last = None
+            for attempt in range(4):
+                try:
+                    download(url, p)
+                    last = None
+                    break
+                except Exception as e:
+                    last = e
+                    if p.with_name(p.name + ".part").exists():
+                        p.with_name(p.name + ".part").unlink()
+                    print("retry", rel, type(e).__name__, e, flush=True)
+                    time.sleep(2 * (attempt + 1))
+            if last is not None:
+                raise last
     if not STRONGS_GRK.exists():
         with zipfile.ZipFile(DL / "sg.zip") as z: STRONGS_GRK.write_bytes(z.read("strongsgreek.xml"))
     if not XREF.exists():

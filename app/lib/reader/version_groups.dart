@@ -15,6 +15,11 @@ enum VersionGroup {
   const VersionGroup(this.label);
 }
 
+/// Shown wherever a Vulgate-numbered text is on screen. Vulgate Psalms are not
+/// the Hebrew or King James Psalms: Vulgate Psalm 22 is Hebrew Psalm 23.
+const vulgateNumberingNote =
+    'Vulgate numbering is not the King James numbering. In the Psalms, Vulgate Psalm 22 is Hebrew Psalm 23.';
+
 const defaultFavouriteCodes = [
   'engbsb',
   'eng-kjv2006',

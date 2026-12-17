@@ -17,15 +17,15 @@ LANG_SCHEME = {"engjps": "Hebrew", "englee": "Hebrew", "engmet": "Hebrew", "engo
                "eng-Brenton": "LXX", "englxxup": "LXX", "eng-lxx2012": "LXX", "eng-uk-lxx2012": "LXX",
                "engDRA": "Vulgate", "engWycliffe": "Vulgate", "latVUC": "Vulgate"}
 
-# (code, name, language, scheme, direction, NT books only)
+# (code, name, language, scheme, direction, NT books only, strip square-bracket markup)
 EXTRA_USFM = [
-    ("englsv", "Literal Standard Version", "eng", "KJV", "ltr", False),
-    ("engojb", "Orthodox Jewish Bible", "eng", "Hebrew", "ltr", False),
-    ("grctr", "Greek Textus Receptus", "grc", "KJV", "ltr", False),
-    ("grc-tisch", "Tischendorf Greek New Testament (8th edition)", "grc", "KJV", "ltr", False),
-    ("grcbyz", "1904 Patriarchal Greek New Testament", "grc", "KJV", "ltr", False),
-    ("latVUC", "Clementine Vulgate (1598)", "lat", "Vulgate", "ltr", False),
-    ("heb", "Delitzsch Hebrew New Testament", "heb", "KJV", "rtl", True),
+    ("englsv", "Literal Standard Version", "eng", "KJV", "ltr", False, False),
+    ("engojb", "Orthodox Jewish Bible", "eng", "Hebrew", "ltr", False, False),
+    ("grctr", "Greek Textus Receptus", "grc", "KJV", "ltr", False, False),
+    ("grc-tisch", "Tischendorf Greek New Testament (8th edition)", "grc", "KJV", "ltr", False, False),
+    ("grcbyz", "1904 Patriarchal Greek New Testament", "grc", "KJV", "ltr", False, False),
+    ("latVUC", "Clementine Vulgate (1598)", "lat", "Vulgate", "ltr", False, True),
+    ("heb", "Delitzsch Hebrew New Testament", "heb", "KJV", "rtl", True, False),
 ]
 
 def fold(s):
@@ -60,10 +60,10 @@ def main():
         if vid in US_ONLY and not a.personal: continue
         src("ebible-" + vid, f"ebible/{vid}_usfm.zip")
         log.append(importers.import_usfm(con, EBIBLE / f"{vid}_usfm.zip", vid, name, "eng", LANG_SCHEME.get(vid, "KJV"), "ebible-" + vid))
-    for vid, name, lang, scheme, direction, nt_only in EXTRA_USFM:
+    for vid, name, lang, scheme, direction, nt_only, strip_brackets in EXTRA_USFM:
         src("ebible-" + vid, f"ebible/{vid}_usfm.zip")
         log.append(importers.import_usfm(con, EBIBLE / f"{vid}_usfm.zip", vid, name, lang, scheme, "ebible-" + vid,
-            direction=direction, books_only=set(NT_CODES) if nt_only else None))
+            direction=direction, books_only=set(NT_CODES) if nt_only else None, strip_brackets=strip_brackets))
     src("sword-peshitta", "sword/Peshitta.zip")
     # Original languages
     log.append(importers.import_tahot(con))
