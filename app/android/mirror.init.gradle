@@ -1,0 +1,15 @@
+// Flutter's included Gradle build resolves the Kotlin plugin from the Gradle
+// Plugin Portal. That portal redirects the POM to Maven Central, and Maven
+// Central answers 429 from GitHub's build machines. Gradle then reports the
+// plugin as missing and remembers the miss. This mirror is Maven Central's
+// files on storage.googleapis.com, and it is searched first.
+beforeSettings { settings ->
+    def mirror = {
+        maven {
+            name = "googleMavenCentralMirror"
+            url = "https://maven-central.storage-download.googleapis.com/maven2/"
+        }
+    }
+    settings.pluginManagement.repositories mirror
+    settings.dependencyResolutionManagement.repositories mirror
+}

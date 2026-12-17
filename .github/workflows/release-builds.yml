@@ -67,6 +67,7 @@ jobs:
         working-directory: app
         run: |
           set -euo pipefail
+          bash ../.github/scripts/use_maven_mirror.sh
           mkdir -p "$RUNNER_TEMP/out"
           flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/out/bible_study_android.apk"
