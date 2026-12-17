@@ -1,0 +1,4 @@
+# version	book	reason
+# A book that is in verse_counts.tsv but missing from the build fails validation
+# unless it is listed here with a reason. Swete Ecclesiastes is not in the baseline,
+# so its absence is not a book that disappeared.

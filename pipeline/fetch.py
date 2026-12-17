@@ -1,6 +1,7 @@
-"""Download every raw source into src/dl if missing, then write src/dl/MANIFEST.json with sha256 and git commits.
+"""Download every raw source into src/dl if missing, then check pipeline/sources.lock.json.
 Run: python3 pipeline/fetch.py   (network needed only here; the build itself is offline)"""
 import hashlib, json, subprocess, sys, time, urllib.request, zipfile
+import lockfile
 from paths import *
 from sources import EBIBLE_EN
 from sefaria import ensure as ensure_sefaria
@@ -77,15 +78,18 @@ def main():
         with zipfile.ZipFile(DL / "sg.zip") as z: STRONGS_GRK.write_bytes(z.read("strongsgreek.xml"))
     if not XREF.exists():
         with zipfile.ZipFile(DL / "cross-references.zip") as z: XREF.write_bytes(z.read("cross_references.txt"))
+    pinned = lockfile.load()
     for d, (url, sparse) in REPOS.items():
-        p = DL / d
-        if not p.exists():
-            print("clone", url)
-            if sparse:
-                subprocess.run(["git", "clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", url, str(p)], check=True)
-                subprocess.run(["git", "-C", str(p), "sparse-checkout", "set", sparse], check=True)
-            else:
-                subprocess.run(["git", "clone", "-q", "--depth", "1", url, str(p)], check=True)
+        commit = pinned["commits"][d]["commit"]
+        _ensure_repo(d, url, commit, sparse)
+    for rel, info in pinned["files"].items():
+        if not info.get("download"): continue
+        path = lockfile.ROOT / rel
+        if path.is_file() and sha(path) == info["sha256"]: continue
+        print("re-download", rel, flush=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        download(info["url"], path)
+    lockfile.verify()
     man = {"files": {}, "repos": {}}
     for rel, url in FILES.items():
         man["files"][rel] = {"url": url, "sha256": sha(DL / rel)}
@@ -93,5 +97,27 @@ def main():
         man["repos"][d] = {"url": url, "commit": subprocess.run(["git", "-C", str(DL / d), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()}
     (DL / "MANIFEST.json").write_text(json.dumps(man, indent=1))
     print("manifest written:", len(man["files"]), "files,", len(man["repos"]), "repos")
+    print("source lock verified")
+
+def _ensure_repo(name, url, commit, sparse):
+    p = DL / name
+    def head():
+        proc = subprocess.run(["git", "-C", str(p), "rev-parse", "HEAD"], capture_output=True, text=True)
+        return proc.stdout.strip() if proc.returncode == 0 else ""
+    if p.exists() and head() == commit:
+        return
+    if not p.exists():
+        print("clone", url, commit, flush=True)
+        subprocess.run(["git", "init", "-q", str(p)], check=True)
+        subprocess.run(["git", "-C", str(p), "remote", "add", "origin", url], check=True)
+    else:
+        print("fetch pinned commit", name, commit, flush=True)
+    if sparse:
+        subprocess.run(["git", "-C", str(p), "sparse-checkout", "init", "--cone"], check=True)
+        subprocess.run(["git", "-C", str(p), "sparse-checkout", "set", sparse], check=True)
+    subprocess.run(["git", "-C", str(p), "fetch", "--depth", "1", "--filter=blob:none", "origin", commit], check=True)
+    subprocess.run(["git", "-C", str(p), "checkout", "--detach", "FETCH_HEAD"], check=True)
+    if head() != commit:
+        raise SystemExit(f"{name} is {head()} not {commit}")
 if __name__ == "__main__":
     main()

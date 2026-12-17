@@ -53,7 +53,7 @@ SOURCES = {
     licence_quote="Public Domain"),
  "ebible-englsv": dict(name="Literal Standard Version (eBible.org englsv)", licence_class="CC-BY-SA-4.0", licence_url="https://ebible.org/englsv/copyright.htm",
     url="https://ebible.org/Scriptures/englsv_usfm.zip",
-    credit="Literal Standard Version. Copyright 2020 Covenant Press and the Covenant Christian Coalition. Licensed CC BY-SA 4.0. Digital text courtesy of eBible.org. If the text is changed, say so, and share the result under the same licence.",
+    credit="Literal Standard Version. Copyright 2020 Covenant Press and the Covenant Christian Coalition. Licensed CC BY-SA 4.0. Digital text courtesy of eBible.org. If the text is changed, say so, and share the result under the same licence. Change in this app: the poetry marker || is shown as a line break. 3 John 1:15 and Revelation 12:18 are a hyphen in the source and are not shown.",
     licence_quote="This translation is made available to you under the terms of the Creative Commons Attribution Share-Alike license 4.0."),
  "ebible-grctr": dict(name="Greek Textus Receptus (eBible.org grctr)", licence_class="PD", licence_url="https://ebible.org/grctr/copyright.htm",
     url="https://ebible.org/Scriptures/grctr_usfm.zip",
@@ -93,7 +93,7 @@ SOURCES = {
     licence_quote="Public Domain"),
  "sefaria-onkelos": dict(name="Targum Onkelos (Sefaria, Yemenite Taj)", licence_class="CC-BY-SA-4.0", licence_url=CC_BY_SA,
     url="https://www.sefaria.org/Onkelos_Genesis",
-    credit="Targum Onkelos, vocalized according to the Yemenite Taj. Sefaria's versions API labels this version CC-BY-SA. The CC-BY-NC Onkelos editions on Sefaria (Sifsei Chachomim and Torat Emet) are not used. Share adaptations under the same licence. Hebrew verse numbers.",
+    credit="Targum Onkelos, vocalized according to the Yemenite Taj. Hebrew Wikisource text as published by Sefaria (https://www.sefaria.org/Onkelos_Genesis). Sefaria's versions API labels this version CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). HTML markup is stripped and whitespace is collapsed when the file is saved. The letters are not Unicode-normalised. The CC-BY-NC Onkelos editions on Sefaria (Sifsei Chachomim and Torat Emet) are not used. Share adaptations under the same licence. Hebrew verse numbers.",
     licence_quote="CC-BY-SA"),
  # personal build only
  "eliranwong-swete": dict(name="Swete LXX (eliranwong, GPL)", licence_class="GPL-3.0", licence_url="https://github.com/eliranwong/LXX-Swete-1930/blob/master/LICENSE",
@@ -116,6 +116,14 @@ EBIBLE_EN = [
  ("engwmb","World Messianic Bible"),("engwmbb","World Messianic Bible British Edition"),("engWycliffe","Wycliffe Bible"),("engylt","Young's Literal Translation"),
 ]
 US_ONLY = {"engBBE"}
+
+def _neh_note(vid):
+    if vid == "eng-Brenton":
+        return " Nehemiah (389 verses) is the text from the v1.0.0 database. The current eBible zip has no separate Nehemiah file; its 23-chapter Ezra is unchanged."
+    if vid in ("eng-lxx2012", "eng-uk-lxx2012"):
+        return " Nehemiah (389 verses) is the text from the v1.0.0 database. The current eBible zip has Ezra in 10 chapters and no Nehemiah file."
+    return ""
+
 for vid, name in EBIBLE_EN:
     note = ""
     if vid.startswith("eng-kjv") or vid == "engkjvcpb":
@@ -125,5 +133,5 @@ for vid, name in EBIBLE_EN:
     SOURCES["ebible-" + vid] = dict(name=name + " (eBible.org " + vid + ")",
         licence_class="US-ONLY-PD" if vid in US_ONLY else "PD",
         licence_url=f"https://ebible.org/{vid}/copyright.htm", url=f"https://ebible.org/Scriptures/{vid}_usfm.zip",
-        credit=f"{name}. Public domain{' in the United States' if vid in US_ONLY else ''}. Digital text courtesy of eBible.org.{note}",
+        credit=f"{name}. Public domain{' in the United States' if vid in US_ONLY else ''}. Digital text courtesy of eBible.org.{note}{_neh_note(vid)}",
         licence_quote="Listed under Public Domain Bibles at https://ebible.org/Scriptures/copyright.php")

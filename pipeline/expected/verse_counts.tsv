@@ -164,6 +164,7 @@ eng-Brenton	2KI	719	25
 eng-Brenton	1CH	930	29
 eng-Brenton	2CH	820	36
 eng-Brenton	EZR	668	23
+eng-Brenton	NEH	389	13
 eng-Brenton	JOB	1068	42
 eng-Brenton	PSA	2533	151
 eng-Brenton	PRO	876	31
@@ -216,6 +217,7 @@ eng-uk-lxx2012	2KI	719	25
 eng-uk-lxx2012	1CH	930	29
 eng-uk-lxx2012	2CH	820	36
 eng-uk-lxx2012	EZR	280	10
+eng-uk-lxx2012	NEH	389	13
 eng-uk-lxx2012	EST	164	10
 eng-uk-lxx2012	JOB	1069	42
 eng-uk-lxx2012	PSA	2468	151
@@ -844,6 +846,7 @@ eng-lxx2012	2KI	719	25
 eng-lxx2012	1CH	930	29
 eng-lxx2012	2CH	820	36
 eng-lxx2012	EZR	280	10
+eng-lxx2012	NEH	389	13
 eng-lxx2012	EST	164	10
 eng-lxx2012	JOB	1069	42
 eng-lxx2012	PSA	2468	151
@@ -2077,9 +2080,9 @@ sblgnt	JUD	25	1
 sblgnt	REV	405	22
 byz-rp2018	MAT	1071	28
 byz-rp2018	MRK	678	16
-byz-rp2018	LUK	1151	24
+byz-rp2018	LUK	1150	24
 byz-rp2018	JHN	879	21
-byz-rp2018	ACT	1007	28
+byz-rp2018	ACT	1004	28
 byz-rp2018	ROM	433	16
 byz-rp2018	1CO	437	16
 byz-rp2018	2CO	257	13
@@ -2298,9 +2301,9 @@ englsv	1PE	105	5
 englsv	2PE	61	3
 englsv	1JN	105	5
 englsv	2JN	13	1
-englsv	3JN	15	1
+englsv	3JN	14	1
 englsv	JUD	25	1
-englsv	REV	405	22
+englsv	REV	404	22
 engojb	GEN	1533	50
 engojb	EXO	1210	40
 engojb	LEV	859	27
@@ -2549,7 +2552,7 @@ heb	3JN	14	1
 heb	JUD	25	1
 heb	REV	404	22
 peshitta	MAT	1071	28
-peshitta	MRK	677	16
+peshitta	MRK	678	16
 peshitta	LUK	1151	24
 peshitta	JHN	879	21
 peshitta	ACT	1007	28
