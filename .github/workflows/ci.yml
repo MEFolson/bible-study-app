@@ -70,12 +70,17 @@ jobs:
       - name: Build debug APK
         run: |
           set -euo pipefail
-          # Maven Central sometimes answers 429 while Gradle fetches Kotlin.
+          # The Gradle Plugin Portal redirects Kotlin POMs to Maven Central, which
+          # answers 429. The mirror is searched first. A failed lookup is cached, so
+          # a retry also drops that cache.
+          bash ../.github/scripts/use_maven_mirror.sh
           for attempt in 1 2 3 4 5; do
             if flutter build apk --debug; then
               exit 0
             fi
-            echo "debug APK build failed on attempt ${attempt}; waiting before retry"
+            echo "debug APK build failed on attempt ${attempt}; clearing the Gradle cache before retry"
+            (cd android && ./gradlew --stop) || true
+            rm -rf "${HOME}/.gradle/caches"
             sleep $((attempt * 30))
           done
           exit 1

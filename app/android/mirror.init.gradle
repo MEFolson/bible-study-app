@@ -1,0 +1,23 @@
+// Flutter's included Gradle build resolves plugins from the Plugin Portal only.
+// The portal redirects Kotlin POMs to Maven Central, and Maven Central answers
+// 429 from GitHub's build machines. Gradle then reports the artifact missing.
+// The Google mirror below is Maven Central's files. It is searched first.
+// The Plugin Portal stays in the list because plugins such as kotlin-dsl are
+// published there and not on Maven Central.
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven {
+            name = "googleMavenCentralMirror"
+            url = "https://maven-central.storage-download.googleapis.com/maven2/"
+        }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    settings.dependencyResolutionManagement.repositories {
+        maven {
+            name = "googleMavenCentralMirror"
+            url = "https://maven-central.storage-download.googleapis.com/maven2/"
+        }
+    }
+}
