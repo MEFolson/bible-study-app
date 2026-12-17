@@ -41,7 +41,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: src/dl
-          key: bible-sources-${{ hashFiles('pipeline/fetch.py', 'pipeline/sources.py', 'pipeline/sefaria.py') }}
+          key: bible-sources-${{ hashFiles('pipeline/sources.lock.json') }}
 
       - name: Build the text database from this branch
         working-directory: ${{ github.workspace }}

@@ -1,19 +1,25 @@
 #!/usr/bin/env bash
-# Build data/build/bible.sqlite from the sources of this branch.
-# Replaces the published v1.0.0 database. Does not publish a release.
+# Build data/build/bible.sqlite from the pinned sources in pipeline/sources.lock.json.
+# The database timestamp is fixed, so a repeat build has the same sha256.
+# Does not publish a release.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-if ! python3 -c 'import lxml' >/dev/null 2>&1; then
-  python3 -m pip install --user --disable-pip-version-check lxml \
-    || python3 -m pip install --user --disable-pip-version-check --break-system-packages lxml
+if command -v python3.12 >/dev/null 2>&1; then PY=python3.12
+elif command -v python3 >/dev/null 2>&1; then PY=python3
+else PY=python
+fi
+"$PY" -c 'import sys,sqlite3; print("python", sys.version.split()[0], "sqlite", sqlite3.sqlite_version)'
+if ! "$PY" -c 'import lxml' >/dev/null 2>&1; then
+  "$PY" -m pip install --user --disable-pip-version-check lxml \
+    || "$PY" -m pip install --user --disable-pip-version-check --break-system-packages lxml
 fi
 # A user install is not visible to a process that started before the folder existed.
-USER_SITE="$(python3 -c 'import site; print(site.getusersitepackages())')"
+USER_SITE="$("$PY" -c 'import site; print(site.getusersitepackages())')"
 export PYTHONPATH="${USER_SITE}${PYTHONPATH:+:$PYTHONPATH}"
-python3 -c 'import lxml; print("lxml", lxml.__file__)'
-python3 pipeline/fetch.py
-python3 pipeline/build.py
-python3 - <<'PY'
+"$PY" -c 'import lxml; print("lxml", lxml.__file__)'
+"$PY" pipeline/fetch.py
+"$PY" pipeline/build.py
+"$PY" - <<'PY'
 import hashlib
 from pathlib import Path
 p = Path("data/build/bible.sqlite")
@@ -23,3 +29,8 @@ with p.open("rb") as f:
         h.update(chunk)
 print(f"bible.sqlite bytes={p.stat().st_size} sha256={h.hexdigest()}")
 PY
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256sum -c pipeline/expected/bible.sha256
+else
+  shasum -a 256 -c pipeline/expected/bible.sha256
+fi

@@ -14,12 +14,14 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      GH_TOKEN: ${{ github.token }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -42,7 +44,7 @@ jobs:
           channel: stable
           flutter-version: 3.47.9
           cache: true
-      - name: Fetch, check and pack the database
+      - name: Pack the database CI built for this commit
         run: .github/scripts/ios_prepare.sh
       - name: Analyze and test
         working-directory: app
@@ -98,6 +100,8 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
     defaults:
       run:
         shell: bash
@@ -108,15 +112,8 @@ jobs:
           channel: stable
           flutter-version: 3.47.9
           cache: true
-      - name: Fetch, check and pack the database
-        run: |
-          set -euo pipefail
-          mkdir -p data/build
-          curl -fsSL https://github.com/MEFolson/bible-study-app/releases/download/v1.0.0/bible.sqlite.gz | gunzip > data/build/bible.sqlite
-          echo "bc65b8a8c1639e87c3eedecb1feeded48607afcc77a4f023a3d1d4f6358494a5  data/build/bible.sqlite" | sha256sum -c -
-          cd app
-          flutter pub get
-          python tool/pack_db.py
+      - name: Pack the database CI built for this commit
+        run: .github/scripts/ios_prepare.sh
       - name: Build
         working-directory: app
         run: flutter build windows --release
@@ -145,7 +142,8 @@ jobs:
           if ($i.CompanyName -ne "Matthew Folson") { throw "CompanyName is $($i.CompanyName)" }
           $db = Join-Path $out "data\bible.sqlite"
           $h = (Get-FileHash -LiteralPath $db -Algorithm SHA256).Hash.ToLower()
-          if ($h -ne "bc65b8a8c1639e87c3eedecb1feeded48607afcc77a4f023a3d1d4f6358494a5") { throw "bible.sqlite hash $h" }
+          $want = ((Get-Content -Raw pipeline\expected\bible.sha256).Trim() -split '\s+')[0]
+          if ($h -ne $want) { throw "bible.sqlite hash $h expected $want" }
           Get-ChildItem -LiteralPath $out -Recurse -File | ForEach-Object { "{0,12} {1}" -f $_.Length, $_.FullName.Substring($out.Length) }
       - name: Zip
         shell: pwsh

@@ -1,6 +1,7 @@
 # Manual build, sign and upload to TestFlight. Run it from the Actions tab once the
-# repository secrets below exist. It never runs on push. It builds bible.sqlite from
-# this branch (pipeline/fetch.py and pipeline/build.py). It does not use the v1.0.0 release file.
+# repository secrets below exist. It never runs on push. It packs the database CI
+# built for this commit and checks pipeline/expected/bible.sha256. It does not
+# refetch the upstream texts and it does not use the v1.0.0 release file.
 #
 # distribution=internal (the default) sets testFlightInternalTestingOnly. Xcode then
 # marks the upload so it cannot be added to an external TestFlight group or submitted
@@ -35,6 +36,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ios-testflight
@@ -50,6 +52,7 @@ jobs:
       ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       BUNDLE_ID: com.mfolson.biblestudy
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check secrets are set
         run: |
@@ -64,13 +67,8 @@ jobs:
           channel: stable
           flutter-version: 3.47.9
           cache: true
-      - name: Build the text database from this branch
-        run: .github/scripts/build_bible_db.sh
-      - name: Pack the database
-        working-directory: app
-        run: |
-          flutter pub get
-          python3 tool/pack_db.py
+      - name: Pack the database CI built for this commit
+        run: .github/scripts/ios_prepare.sh
       - name: Write the API key to the runner (removed at the end)
         run: |
           KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
@@ -94,9 +92,14 @@ jobs:
             archive
       - name: Export and upload to App Store Connect
         working-directory: app/ios
+        env:
+          DISTRIBUTION: ${{ inputs.distribution }}
         run: |
-          if [ "${{ inputs.distribution }}" = "internal" ]; then internal=true; else internal=false; fi
-          sed -e "s/__TEAM_ID__/$TEAM_ID/" -e "s/__INTERNAL_ONLY__/$internal/" ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          set -euo pipefail
+          if [ "$DISTRIBUTION" = "internal" ]; then internal=true; else internal=false; fi
+          cp ci/ExportOptions.plist "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Set :testFlightInternalTestingOnly $internal" "$RUNNER_TEMP/ExportOptions.plist"
           echo "testFlightInternalTestingOnly=$internal"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
