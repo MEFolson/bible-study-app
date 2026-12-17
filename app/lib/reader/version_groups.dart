@@ -115,6 +115,35 @@ VersionGroup groupForVersion(Version v, BibleRepository bible) {
 
 /// Null means the user has never chosen favourites, so the defaults apply.
 /// An empty string means they cleared the list on purpose.
+/// Put [chosen] in [slot]. If another slot already has it, the two slots swap.
+List<String> placeCompare(List<String> codes, int slot, String chosen) {
+  final next = [...codes];
+  if (slot < 0 || slot >= next.length || next[slot] == chosen) return next;
+  final other = next.indexOf(chosen);
+  if (other >= 0) next[other] = next[slot];
+  next[slot] = chosen;
+  return next;
+}
+
+/// The favourite [delta] steps from [current], skipping codes already on screen.
+String? nextFavourite(
+  List<String> favourites,
+  String current,
+  int delta, {
+  Set<String> skip = const {},
+}) {
+  if (favourites.length < 2 || delta == 0) return null;
+  var i = favourites.indexOf(current);
+  if (i < 0) i = 0;
+  for (var n = 0; n < favourites.length; n++) {
+    i = (i + delta) % favourites.length;
+    if (i < 0) i += favourites.length;
+    final code = favourites[i];
+    if (code != current && !skip.contains(code)) return code;
+  }
+  return null;
+}
+
 List<String> parseFavourites(String? raw, Map<String, Version> byCode) {
   if (raw == null) {
     return defaultFavouriteCodes.where(byCode.containsKey).toList();

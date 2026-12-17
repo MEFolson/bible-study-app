@@ -150,6 +150,7 @@ class _VersionPickerSheetState extends State<VersionPickerSheet> {
     return ListTile(
       key: Key('version-choice-$section-$code'),
       dense: true,
+      selected: selected,
       title: Text(e.version.name),
       subtitle: Text(
         e.coversBook

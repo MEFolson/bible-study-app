@@ -55,6 +55,19 @@ void main() {
     },
   );
 
+  test('compare slots never hold the same version', () {
+    expect(placeCompare(['engbsb', 'eng-kjv2006'], 1, 'engbsb'), [
+      'eng-kjv2006',
+      'engbsb',
+    ]);
+    expect(placeCompare(['engbsb', 'eng-kjv2006'], 1, 'eng-kjv2006'), [
+      'engbsb',
+      'eng-kjv2006',
+    ]);
+    expect(nextFavourite(['a', 'b', 'c'], 'b', 1, skip: {'a'}), 'c');
+    expect(nextFavourite(['a', 'b'], 'a', 1, skip: {'b'}), isNull);
+  });
+
   testWidgets(
     'phone width keeps version chips on screen and the sheet filters',
     (tester) async {
@@ -96,6 +109,14 @@ void main() {
       expect(
         find.byKey(const Key('version-tick-english-engbsb')),
         findsOneWidget,
+      );
+      final tile = tester.widget<ListTile>(
+        find.byKey(const Key('version-choice-english-engbsb')),
+      );
+      expect(tile.selected, isTrue);
+      expect(
+        find.byKey(const Key('version-choice-greekNt-tagnt-words')),
+        findsNothing,
       );
       expect(find.textContaining('Not in this book'), findsWidgets);
 
@@ -151,6 +172,67 @@ void main() {
     expect(env.user.get('english'), 'eng-kjv2006');
   });
 
+  testWidgets('chips stay on screen at 375x667', (tester) async {
+    await _expectChipOnScreen(tester, const Size(375, 667));
+  });
+
+  testWidgets('chips stay on screen at 320x568', (tester) async {
+    await _expectChipOnScreen(tester, const Size(320, 568));
+  });
+
+  testWidgets('choosing a compare version already on screen swaps the slots', (
+    tester,
+  ) async {
+    final env = _openFixture();
+    addTearDown(env.close);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    env.user.set('compare', '1');
+    env.user.set('compare_versions', 'engbsb,eng-kjv2006');
+    await tester.pumpWidget(_app(env));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('version-chip-compare-engbsb')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('version-chip-compare-eng-kjv2006')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('version-chip-compare-eng-kjv2006')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('version-choice-english-engbsb')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('version-chip-compare-engbsb')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('version-chip-compare-eng-kjv2006')),
+      findsOneWidget,
+    );
+    expect(env.user.get('compare_versions'), 'eng-kjv2006,engbsb');
+
+    await tester.drag(
+      find.byKey(const Key('reader-passage')),
+      const Offset(-220, 0),
+    );
+    await tester.pumpAndSettle();
+    final keys = <String>[];
+    for (final element in find.byType(InputChip).evaluate()) {
+      final key = element.widget.key;
+      if (key is ValueKey<String> &&
+          key.value.startsWith('version-chip-compare-')) {
+        keys.add(key.value);
+      }
+    }
+    expect(keys.length, greaterThanOrEqualTo(2));
+    expect(keys.toSet().length, keys.length);
+  });
+
   testWidgets(
     'compare mode stacks versions per verse on a phone and sits side by side on a wide window',
     (tester) async {
@@ -175,6 +257,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('version-add')));
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('version-choice-greekNt-tagnt-words')),
+        findsOneWidget,
+      );
       await tester.ensureVisible(
         find.byKey(const Key('version-choice-latin-latVUC')),
       );
@@ -289,6 +375,11 @@ _Fixture _openFixture() {
   version(7, 'onkelos', 'Targum Onkelos', 'arc', 'Hebrew');
   version(8, 'latVUC', 'Clementine Vulgate', 'lat', 'Vulgate');
   version(9, 'heb', 'Delitzsch Hebrew NT', 'heb', 'KJV');
+  source('tagnt-words', 'TAGNT words only');
+  db.execute(
+    'INSERT INTO version(id, code, name, language, direction, scheme, has_text, has_words, source_id) VALUES (?,?,?,?,?,?,0,1,?)',
+    [10, 'tagnt-words', 'TAGNT words only', 'grc', 'ltr', 'KJV', 'tagnt-words'],
+  );
 
   verse(1, 43, 1, 1, 'In the beginning was the Word.');
   verse(
@@ -313,6 +404,25 @@ _Fixture _openFixture() {
     BibleRepository.open(path),
     UserRepository.open('${dir.path}/user.sqlite'),
   );
+}
+
+Future<void> _expectChipOnScreen(WidgetTester tester, Size size) async {
+  final env = _openFixture();
+  addTearDown(env.close);
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(_app(env));
+  await tester.pumpAndSettle();
+  final chip = find.byKey(const Key('version-chip-reading-engbsb'));
+  expect(chip, findsOneWidget);
+  final rect = tester.getRect(chip);
+  expect(rect.left, greaterThanOrEqualTo(0));
+  expect(rect.right, lessThanOrEqualTo(size.width));
+  expect(rect.top, greaterThanOrEqualTo(0));
+  expect(rect.bottom, lessThan(size.height));
+  expect(tester.takeException(), isNull);
 }
 
 Future<void> _loadFonts() async {

@@ -124,9 +124,26 @@ class BibleRepository {
         0;
   }
 
-  /// Chapters offered for navigation, in KJV numbering where the KJV has the book.
+  /// Chapters offered for navigation.
+  ///
+  /// A text with no chapters in this book (the Peshitta has no Genesis) uses the
+  /// King James count. Where the King James has the book, that count is kept, so
+  /// a shorter Hebrew book does not hide the last King James chapter.
   int chapterCount(Book b, Version english) =>
       _chapterCount.putIfAbsent(b.id * 1000 + english.id, () {
+        final own = _maxChapter(english.code, b.id);
+        if (own == 0) {
+          for (final code in [
+            'eng-kjv2006',
+            'eng-kjv',
+            'eng-Brenton',
+            'grcbrent',
+          ]) {
+            final m = _maxChapter(code, b.id);
+            if (m > 0) return m;
+          }
+          return 0;
+        }
         for (final code in [
           'eng-kjv2006',
           if (scheme(english) != 'Hebrew') english.code,
@@ -137,7 +154,7 @@ class BibleRepository {
           final m = _maxChapter(code, b.id);
           if (m > 0) return m;
         }
-        return 0;
+        return own;
       });
 
   // ---------- passage loading, keyed by KJV chapter and verse ----------

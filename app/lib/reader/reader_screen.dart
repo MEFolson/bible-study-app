@@ -92,9 +92,12 @@ class _ReaderScreenState extends State<ReaderScreen>
     lxxCode = _known(user.get('lxx')) ?? 'grcbrent';
     favourites = parseFavourites(user.get('favourites'), bible.versionByCode);
     compareMode = user.get('compare') == '1';
+    final seenCompare = <String>{};
     compareCodes = [
       for (final part in (user.get('compare_versions') ?? '').split(','))
-        if (bible.versionByCode.containsKey(part.trim())) part.trim(),
+        if (bible.versionByCode.containsKey(part.trim()) &&
+            seenCompare.add(part.trim()))
+          part.trim(),
     ];
     fontSize =
         double.tryParse(user.get('font_size') ?? '') ??
@@ -509,18 +512,24 @@ class _ReaderScreenState extends State<ReaderScreen>
     final usable = [
       for (final code in favourites)
         if (bible.versionByCode[code] != null &&
-            bible.booksOf(bible.versionByCode[code]!).contains(book.id))
+            bible.booksOf(bible.versionByCode[code]!).contains(book.id) &&
+            (compareMode || bible.versionByCode[code]!.hasText))
           code,
     ];
     if (usable.length < 2) return;
     if (compareMode) {
       final current = _swipeCode ?? compareCodes.first;
-      var i = usable.indexOf(current);
-      if (i < 0) i = 0;
-      final next = usable[(i + delta) % usable.length];
       final slot = compareCodes.indexOf(current);
+      final at = slot < 0 ? 0 : slot;
+      final next = nextFavourite(
+        usable,
+        current,
+        delta,
+        skip: compareCodes.where((c) => c != compareCodes[at]).toSet(),
+      );
+      if (next == null) return;
       setState(() {
-        compareCodes[slot < 0 ? 0 : slot] = next;
+        compareCodes = placeCompare(compareCodes, at, next);
         _swipeCode = next;
         _persistCompare();
         selectedWord = null;
@@ -530,10 +539,8 @@ class _ReaderScreenState extends State<ReaderScreen>
       return;
     }
     final current = _swipeCode ?? english.code;
-    var i = usable.indexOf(current);
-    if (i < 0) i = usable.indexOf(english.code);
-    if (i < 0) i = 0;
-    final next = usable[(i + delta) % usable.length];
+    final next = nextFavourite(usable, current, delta);
+    if (next == null) return;
     setState(() {
       _setReading(bible.versionByCode[next]!);
       selectedWord = null;
@@ -557,9 +564,12 @@ class _ReaderScreenState extends State<ReaderScreen>
   Future<void> _openPicker({
     required String? selected,
     required ValueChanged<Version> onChosen,
+    bool textOnly = false,
   }) async {
     final entries = [
-      for (final v in bible.versions.where((v) => v.hasText || v.hasWords))
+      for (final v in bible.versions.where(
+        (v) => textOnly ? v.hasText : (v.hasText || v.hasWords),
+      ))
         VersionEntry(
           v,
           groupForVersion(v, bible),
@@ -601,11 +611,14 @@ class _ReaderScreenState extends State<ReaderScreen>
       tooltip: v.name,
       onPressed: () => _openPicker(
         selected: v.code,
+        textOnly: slot == 'reading',
         onChosen: (picked) {
           _swipeCode = picked.code;
           if (compareMode) {
             final i = compareCodes.indexOf(v.code);
-            if (i >= 0) compareCodes[i] = picked.code;
+            if (i >= 0) {
+              compareCodes = placeCompare(compareCodes, i, picked.code);
+            }
             _persistCompare();
           } else if (slot == 'original') {
             _setOriginal(picked);
@@ -649,7 +662,9 @@ class _ReaderScreenState extends State<ReaderScreen>
               selected: v.code,
               onChosen: (picked) {
                 final i = compareCodes.indexOf(v.code);
-                if (i >= 0) compareCodes[i] = picked.code;
+                if (i >= 0) {
+                  compareCodes = placeCompare(compareCodes, i, picked.code);
+                }
                 _swipeCode = picked.code;
                 _persistCompare();
               },
