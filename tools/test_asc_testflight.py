@@ -94,14 +94,35 @@ class FakeAsc:
             return 200, self._list_builds(query)
         if method == "GET" and path == "/v1/betaGroups":
             return 200, {"data": self._groups()}
-        if method == "GET" and path.startswith("/v1/builds/") and path.endswith("/betaGroups"):
-            build_id = path.split("/")[3]
-            assigned = [
-                group
-                for group in self._groups()
-                if build_id in self.group_builds.get(group["id"], set())
-            ]
-            return 200, {"data": assigned}
+        if method == "GET" and path.startswith("/v1/builds/") and (
+            path.endswith("/betaGroups") or path.endswith("/relationships/betaGroups")
+        ):
+            # Live App Store Connect rejects GET_RELATED on this relationship.
+            return 403, {
+                "errors": [
+                    {
+                        "code": "FORBIDDEN_ERROR",
+                        "detail": (
+                            "The relationship 'betaGroups' does not allow 'GET_RELATED'. "
+                            "Allowed operations are: CREATE, DELETE"
+                        ),
+                    }
+                ]
+            }
+        if (
+            method == "GET"
+            and path.startswith("/v1/betaGroups/")
+            and path.endswith("/builds")
+            and "/relationships/" not in path
+        ):
+            group_id = path.split("/")[3]
+            ids = sorted(self.group_builds.get(group_id, set()))
+            return 200, {
+                "data": [
+                    {"type": "builds", "id": build_id, "attributes": {"version": BUILD_NUMBER}}
+                    for build_id in ids
+                ]
+            }
         if method == "GET" and path.startswith("/v1/builds/") and path.endswith("/betaAppReviewSubmission"):
             build_id = path.split("/")[3]
             if build_id != BUILD_ID or not self.review_state:
@@ -380,9 +401,17 @@ class PollAndAssignTests(unittest.TestCase):
         self.assertEqual(fake.review_state, "WAITING_FOR_REVIEW")
         self.assertEqual(summary["build_id"], BUILD_ID)
         self.assertIn("Public Testers", summary["group"])
+        self.assertTrue(any("Public Testers" in item for item in summary["assigned_groups"]))
         self.assertTrue(any("External TestFlight assignment summary" in line for line in logs))
         methods = [method for method, _, _ in fake.calls]
         self.assertIn("POST", methods)
+        self._assert_no_build_beta_groups_get(fake)
+        self.assertTrue(
+            any(
+                method == "GET" and path.startswith(f"/v1/betaGroups/{PUBLIC_GROUP_ID}/builds")
+                for method, path, _ in fake.calls
+            )
+        )
 
     def test_assign_skips_review_when_already_ready(self) -> None:
         fake = FakeAsc()
@@ -442,6 +471,17 @@ class PollAndAssignTests(unittest.TestCase):
         self.assertTrue(any("Internal TestFlight verification summary" in line for line in logs))
         self.assertTrue(any("App Store Connect Users" in item for item in summary["internal_groups_on_build"]))
         self.assertFalse(any(method != "GET" for method, _, _ in fake.calls))
+        self._assert_no_build_beta_groups_get(fake)
+
+    def _assert_no_build_beta_groups_get(self, fake: FakeAsc) -> None:
+        forbidden = [
+            path
+            for method, path, _ in fake.calls
+            if method == "GET"
+            and path.startswith("/v1/builds/")
+            and ("/betaGroups" in path)
+        ]
+        self.assertEqual(forbidden, [])
 
 
 class StatusTests(unittest.TestCase):
@@ -519,6 +559,74 @@ class StatusTests(unittest.TestCase):
         with self.assertRaises(asc.AscError):
             client.request("POST", "/v1/betaAppReviewSubmissions", {"data": {}})
         self.assertFalse(any(method != "GET" for method, _, _ in fake.calls))
+        forbidden = [
+            path
+            for method, path, _ in fake.calls
+            if method == "GET" and path.startswith("/v1/builds/") and "/betaGroups" in path
+        ]
+        self.assertEqual(forbidden, [])
+
+    def test_status_resolves_groups_from_beta_group_builds(self) -> None:
+        fake = FakeAsc()
+        fake.group_builds[PUBLIC_GROUP_ID].add(BUILD_ID)
+        fake.review_state = "APPROVED"
+        fake.builds_for_status = {
+            "data": [
+                {
+                    "type": "builds",
+                    "id": BUILD_ID,
+                    "attributes": {
+                        "version": BUILD_NUMBER,
+                        "uploadedDate": "2026-12-22T11:00:00Z",
+                        "processingState": "VALID",
+                        "expired": False,
+                        "buildAudienceType": "APP_STORE_ELIGIBLE",
+                    },
+                    "relationships": {
+                        "preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": "prv-1"}},
+                    },
+                }
+            ],
+            "included": [
+                {"type": "preReleaseVersions", "id": "prv-1", "attributes": {"version": VERSION}},
+            ],
+        }
+        client = make_client(fake, read_only=True)
+        builds = asc.latest_builds(client, APP_ID, limit=5)
+        text = asc.format_status_summary(APP_ID, builds)
+        self.assertEqual([group.id for group in builds[0].groups], [PUBLIC_GROUP_ID])
+        self.assertIn("Public Testers", text)
+        self.assertIn("betaAppReviewSubmission: APPROVED submitted 2026-12-22T12:00:00Z", text)
+        self.assertTrue(any(path.startswith("/v1/betaGroups?") for method, path, _ in fake.calls if method == "GET"))
+        self.assertTrue(
+            any(
+                method == "GET" and path.startswith(f"/v1/betaGroups/{PUBLIC_GROUP_ID}/builds")
+                for method, path, _ in fake.calls
+            )
+        )
+        forbidden = [
+            path
+            for method, path, _ in fake.calls
+            if method == "GET" and path.startswith("/v1/builds/") and "/betaGroups" in path
+        ]
+        self.assertEqual(forbidden, [])
+
+    def test_mock_rejects_get_related_build_beta_groups(self) -> None:
+        fake = FakeAsc()
+        client = make_client(fake, read_only=True)
+        with self.assertRaises(asc.AscError) as ctx:
+            client.get(f"/v1/builds/{BUILD_ID}/betaGroups?limit=200")
+        self.assertIn("HTTP 403", str(ctx.exception))
+        self.assertIn("GET_RELATED", str(ctx.exception))
+        self.assertIn("CREATE, DELETE", str(ctx.exception))
+
+    def test_missing_beta_app_review_submission_is_empty(self) -> None:
+        fake = FakeAsc()
+        fake.review_state = ""
+        client = make_client(fake, read_only=True)
+        state, submitted = asc.fetch_review_submission(client, BUILD_ID)
+        self.assertEqual(state, "")
+        self.assertEqual(submitted, "")
 
     def test_status_cli_uses_env_credentials(self) -> None:
         fake = FakeAsc()

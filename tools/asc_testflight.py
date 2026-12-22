@@ -379,6 +379,35 @@ def list_beta_groups(client: AscClient, app_id: str) -> list[BetaGroup]:
     return [_group_from_resource(item) for item in raw]
 
 
+def list_group_build_ids(client: AscClient, group_id: str) -> set[str]:
+    """Return build ids assigned to a beta group.
+
+    App Store Connect does not allow GET_RELATED on a build's betaGroups
+    relationship, so membership is read from the group side.
+    """
+    raw = client.paged_get(
+        f"/v1/betaGroups/{_quote(group_id)}/builds?fields[builds]=version&limit=200"
+    )
+    return {str(item.get("id") or "") for item in raw if item.get("id")}
+
+
+def beta_group_membership(
+    client: AscClient,
+    app_id: str,
+) -> tuple[list[BetaGroup], dict[str, set[str]]]:
+    groups = list_beta_groups(client, app_id)
+    membership = {group.id: list_group_build_ids(client, group.id) for group in groups}
+    return groups, membership
+
+
+def groups_for_build(
+    groups: Iterable[BetaGroup],
+    membership: Mapping[str, set[str]],
+    build_id: str,
+) -> list[BetaGroup]:
+    return [group for group in groups if build_id in membership.get(group.id, set())]
+
+
 def resolve_external_group(
     groups: Iterable[BetaGroup],
     selector: str = "",
@@ -598,13 +627,9 @@ def poll_for_valid_build(
         client._sleep(interval_seconds)
 
 
-def fetch_build_groups(client: AscClient, build_id: str) -> list[BetaGroup]:
-    raw = client.paged_get(
-        f"/v1/builds/{_quote(build_id)}/betaGroups"
-        "?fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds,"
-        "publicLinkEnabled,publicLinkId,publicLink&limit=200"
-    )
-    return [_group_from_resource(item) for item in raw]
+def fetch_build_groups(client: AscClient, app_id: str, build_id: str) -> list[BetaGroup]:
+    groups, membership = beta_group_membership(client, app_id)
+    return groups_for_build(groups, membership, build_id)
 
 
 def fetch_review_submission(client: AscClient, build_id: str) -> tuple[str, str]:
@@ -733,7 +758,7 @@ def assign_external_group(
         )
     attach_build_to_group(client, target.id, build.id)
     review_note = submit_beta_review_if_required(client, build)
-    assigned = fetch_build_groups(client, build.id)
+    assigned = fetch_build_groups(client, app_id, build.id)
     review_state, review_date = fetch_review_submission(client, build.id)
     summary = {
         "app_id": app_id,
@@ -777,9 +802,9 @@ def verify_internal_groups(
         interval_seconds=interval_seconds,
         log=log,
     )
-    assigned = fetch_build_groups(client, build.id)
+    all_groups, membership = beta_group_membership(client, app_id)
+    assigned = groups_for_build(all_groups, membership, build.id)
     internal_assigned = [group for group in assigned if group.is_internal]
-    all_groups = list_beta_groups(client, app_id)
     internal_groups = [group for group in all_groups if group.is_internal]
     internal_state, external_state = fetch_build_beta_detail(client, build.id)
     summary = {
@@ -824,6 +849,8 @@ def latest_builds(client: AscClient, app_id: str, limit: int = 5) -> list[BuildI
         "&fields[betaAppReviewSubmissions]=betaReviewState,submittedDate"
     )
     included = _included_index(body)
+    app_groups: Optional[list[BetaGroup]] = None
+    membership: dict[str, set[str]] = {}
     builds: list[BuildInfo] = []
     for item in body.get("data") or []:
         attrs = item.get("attributes") or {}
@@ -833,7 +860,9 @@ def latest_builds(client: AscClient, app_id: str, limit: int = 5) -> list[BuildI
             if resource:
                 groups.append(_group_from_resource(resource))
         if not groups:
-            groups = fetch_build_groups(client, str(item.get("id") or ""))
+            if app_groups is None:
+                app_groups, membership = beta_group_membership(client, app_id)
+            groups = groups_for_build(app_groups, membership, str(item.get("id") or ""))
         review_state = ""
         review_date = ""
         review_id = _related_id(item, "betaAppReviewSubmission")
