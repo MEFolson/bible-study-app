@@ -1,6 +1,6 @@
 # Zagros Bible Study on Android and iPhone
 
-Both phone versions come from the same Flutter project as the Windows app (`app/`). They are fully offline: the Bible database is packed inside the app and nothing is downloaded.
+Both phone versions come from the same Flutter project as the Windows app (`app/`). The Bible database is packed inside the app and the texts are never downloaded. Optional chapter audio can stream public-domain BSB and WEB recordings and keep a local cache for offline listening.
 
 ## Android
 

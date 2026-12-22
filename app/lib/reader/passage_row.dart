@@ -22,9 +22,10 @@ class PassageRowView extends StatelessWidget {
 
   /// Phone layout: cells one above another instead of side by side.
   final bool stacked;
-  final bool selected, hasNote;
+  final bool selected, hasNote, audioActive;
   final int? selectedWordId;
   final VoidCallback onVerseTap, onXrefTap;
+  final VoidCallback? onVerseLongPress;
   final ValueChanged<Word> onWordTap;
 
   const PassageRowView({
@@ -35,9 +36,11 @@ class PassageRowView extends StatelessWidget {
     this.stacked = false,
     required this.selected,
     required this.hasNote,
+    this.audioActive = false,
     required this.selectedWordId,
     required this.onVerseTap,
     required this.onXrefTap,
+    this.onVerseLongPress,
     required this.onWordTap,
   });
 
@@ -45,7 +48,11 @@ class PassageRowView extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      color: selected ? scheme.primaryContainer.withValues(alpha: 0.35) : null,
+      color: audioActive
+          ? scheme.tertiaryContainer.withValues(alpha: 0.55)
+          : selected
+          ? scheme.primaryContainer.withValues(alpha: 0.35)
+          : null,
       child: Column(
         children: [
           Row(
@@ -55,6 +62,7 @@ class PassageRowView extends StatelessWidget {
                 width: stacked ? 40 : 52,
                 child: InkWell(
                   onTap: onVerseTap,
+                  onLongPress: onVerseLongPress,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
                     child: Column(

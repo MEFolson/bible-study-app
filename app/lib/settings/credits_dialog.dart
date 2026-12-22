@@ -49,6 +49,23 @@ class CreditsDialog extends StatelessWidget {
                 'Copyright SIL Global. https://software.sil.org/gentium/',
               ),
             ),
+            const Divider(),
+            const ListTile(
+              dense: true,
+              title: Text(
+                'BSB Audio by Bob Souer, Barry Hays, and Jordan Gilbert (CC0 1.0 Public Domain)',
+              ),
+              subtitle: Text(
+                'Berean Standard Bible chapter narration. Streamed from openbible.com and cached on this device for offline listening. https://creativecommons.org/publicdomain/zero/1.0/',
+              ),
+            ),
+            const ListTile(
+              dense: true,
+              title: Text('WEB Audio (Public Domain)'),
+              subtitle: Text(
+                'World English Bible chapter narration from eBible.org, including the British Edition recording. Public domain. Cached on this device for offline listening. https://ebible.org/eng-webbe/mp3/',
+              ),
+            ),
           ],
         ),
       ),
