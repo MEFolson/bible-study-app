@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.4
 
 * Listen to a chapter from the reader. Berean Standard Bible uses the public-domain recordings by Bob Souer, Barry Hays, and Jordan Gilbert. World English Bible uses the public-domain eBible.org recording. Other English translations use the device voice. Chapter MP3 files are cached for offline replay, and listening falls back to the device voice when a recording is not available.
 
