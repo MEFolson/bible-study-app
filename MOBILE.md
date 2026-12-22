@@ -52,9 +52,10 @@ On first launch the database is unpacked into `Library/Application Support/bible
 Building happens on GitHub's Mac runners, which are free for public repositories:
 
 * `.github/workflows/ios-compile-check.yml` builds the app without signing, to prove it compiles. No secrets needed. The unsigned compile check passed on 10 Nov 2026: https://github.com/MEFolson/bible-study-app/actions/runs/42834139920
-* `.github/workflows/ios-testflight.yml` builds, signs automatically with an App Store Connect API key, and uploads to TestFlight. It needs the repository secrets listed at the top of the file.
+* `.github/workflows/ios-testflight.yml` builds, signs automatically with an App Store Connect API key, and uploads to TestFlight. It needs the repository secrets listed at the top of the file. The default `distribution=internal` upload still does not add the build to a TestFlight group. To send an `external-eligible` build to the public TestFlight group, start the same workflow with `assign_external_group` set to true. That path waits until Apple reports the build `VALID`, attaches it to the public group (or to the `beta_group` name or id you pass), and submits it for beta app review when Apple requires that. The workflow refuses `assign_external_group=true` when `distribution=internal`.
+* `.github/workflows/ios-testflight-status.yml` is a read-only check. It prints the latest five TestFlight builds for Apple ID `6833438092`, including processing state, upload date, assigned beta groups, and beta app review status. It uses the same App Store Connect secrets and never changes a build or group.
 
-Both run only when started by hand from the Actions tab.
+These workflows run only when started by hand from the Actions tab.
 
 ## TestFlight
 

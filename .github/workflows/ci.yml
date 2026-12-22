@@ -12,6 +12,19 @@ defaults:
     working-directory: app
 
 jobs:
+  asc-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install App Store Connect helper dependencies
+        run: python3 -m pip install -r tools/requirements-asc.txt
+      - name: Test the TestFlight App Store Connect helper
+        run: python3 -m unittest discover -s tools -p "test_*.py" -v
+
   test-and-build:
     runs-on: ubuntu-latest
     timeout-minutes: 120

@@ -1,0 +1,40 @@
+# Read-only TestFlight status check. Run it from the Actions tab. It never runs on
+# push, and it never uploads, assigns, or otherwise changes a build or group.
+#
+# Uses the same repository secrets as ios-testflight.yml:
+#   APP_STORE_CONNECT_ISSUER_ID
+#   APP_STORE_CONNECT_KEY_ID
+#   APP_STORE_CONNECT_PRIVATE_KEY
+#
+# The API key stays in the job environment. This workflow does not write it to disk.
+name: iOS TestFlight build status
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      APPLE_APP_ID: "6833438092"
+    steps:
+      - name: Check secrets are set
+        run: |
+          missing=0
+          for v in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::secret for $v is not set"; missing=1; fi
+          done
+          exit $missing
+      - uses: actions/checkout@v7
+      - name: Install App Store Connect helper dependencies
+        run: python3 -m pip install -r tools/requirements-asc.txt
+      - name: Print the latest TestFlight builds
+        run: |
+          python3 tools/asc_testflight.py status --app-id "$APPLE_APP_ID" --limit 5
