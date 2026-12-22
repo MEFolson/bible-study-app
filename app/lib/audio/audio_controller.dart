@@ -103,6 +103,7 @@ class AudioController extends ChangeNotifier {
   StreamSubscription<Duration?>? _durSub;
   StreamSubscription<void>? _doneSub;
   int _speakIndex = 0;
+  int _generation = 0;
   bool _advancing = false;
   bool _disposed = false;
 
@@ -112,6 +113,8 @@ class AudioController extends ChangeNotifier {
       status == AudioStatus.playing ||
       status == AudioStatus.paused ||
       status == AudioStatus.loading;
+
+  bool _stale(int gen) => _disposed || gen != _generation;
 
   String get sourceLabel {
     if (usingHuman && current != null && isBsbVersion(current!.versionCode)) {
@@ -142,9 +145,14 @@ class AudioController extends ChangeNotifier {
   }
 
   Future<void> clearCache() async {
+    await stop(hide: false);
     final cache = await _ensureCache();
-    await cache.clear();
-    cacheBytes = 0;
+    try {
+      await cache.clear();
+    } catch (_) {
+      // Windows may keep the last MP3 locked until the player releases it.
+    }
+    cacheBytes = await cache.sizeBytes();
     notifyListeners();
   }
 
@@ -186,6 +194,7 @@ class AudioController extends ChangeNotifier {
     AudioChapterRequest request, {
     int? startVerse,
   }) async {
+    final gen = ++_generation;
     current = request;
     visible = true;
     error = null;
@@ -193,14 +202,18 @@ class AudioController extends ChangeNotifier {
     currentVerse = startVerse ?? request.startVerse;
     status = AudioStatus.loading;
     notifyListeners();
+    await _stopEngines();
+    if (_stale(gen)) return;
 
     if (!request.englishAvailable || request.language != 'eng') {
+      if (_stale(gen)) return;
       status = AudioStatus.idle;
       error = 'Audio is available for English translations. Open an English text, or use parallel view.';
       notifyListeners();
       return;
     }
     if (request.verses.isEmpty) {
+      if (_stale(gen)) return;
       status = AudioStatus.idle;
       error = 'No text for this chapter in the chosen translation.';
       notifyListeners();
@@ -208,6 +221,7 @@ class AudioController extends ChangeNotifier {
     }
 
     await configurePlaybackSession();
+    if (_stale(gen)) return;
     final wantHuman =
         preference != AudioSourcePreference.device &&
         hasHumanAudio(request.versionCode) &&
@@ -220,18 +234,23 @@ class AudioController extends ChangeNotifier {
             null;
 
     if (wantHuman) {
-      final played = await _playHuman(request, currentVerse ?? 1);
-      if (played) return;
+      final played = await _playHuman(request, currentVerse ?? 1, gen);
+      if (_stale(gen) || played) return;
     } else if (preference == AudioSourcePreference.human &&
         !hasHumanAudio(request.versionCode)) {
       note =
           'Human narration is available for BSB and WEB. Using device voice.';
     }
 
-    await _playDevice(request, currentVerse ?? request.verses.first.verse);
+    if (_stale(gen)) return;
+    await _playDevice(request, currentVerse ?? request.verses.first.verse, gen);
   }
 
-  Future<bool> _playHuman(AudioChapterRequest request, int startVerse) async {
+  Future<bool> _playHuman(
+    AudioChapterRequest request,
+    int startVerse,
+    int gen,
+  ) async {
     final url = humanChapterAudioUrl(
       versionCode: request.versionCode,
       bookCode: request.bookCode,
@@ -240,37 +259,49 @@ class AudioController extends ChangeNotifier {
     );
     if (url == null) return false;
     final cache = await _ensureCache();
+    if (_stale(gen)) return false;
     File? file = await cache.existingAudio(
       versionCode: request.versionCode,
       bookCode: request.bookCode,
       chapter: request.chapter,
       narratorId: narratorId,
     );
+    if (_stale(gen)) return false;
     try {
-      await _stopEngines();
+      if (_stale(gen)) return false;
       final player = _player ??= playerFactory();
       await player.setSpeed(speed);
-      _listenPlayer(player);
+      if (_stale(gen)) return false;
+      _listenPlayer(player, gen);
       usingHuman = true;
-      _timings = await _loadTimings(request);
+      _timings = await _loadTimings(request, gen);
+      if (_stale(gen)) return false;
       if (file != null) {
         await player.playFile(file.path);
       } else {
         try {
           await player.playUrl(url);
-          unawaited(_cacheInBackground(request, url, cache));
+          if (_stale(gen)) return false;
+          unawaited(_cacheInBackground(request, url, cache, gen));
         } catch (_) {
+          if (_stale(gen)) return false;
           final dest = cache.audioFile(
             versionCode: request.versionCode,
             bookCode: request.bookCode,
             chapter: request.chapter,
             narratorId: narratorId,
           );
-          await downloader(Uri.parse(url), dest);
+          await cache.downloadOnce(
+            Uri.parse(url),
+            dest,
+            downloader: downloader,
+          );
+          if (_stale(gen)) return false;
           file = dest;
           await player.playFile(dest.path);
         }
       }
+      if (_stale(gen)) return false;
       if (startVerse > 1 ||
           (startVerse == 1 && request.verses.first.verse == 0)) {
         final start = _timings?.startOfVerse(startVerse, [
@@ -280,37 +311,44 @@ class AudioController extends ChangeNotifier {
           await player.seek(Duration(milliseconds: (start * 1000).round()));
         }
       }
+      if (_stale(gen)) return false;
       status = AudioStatus.playing;
       currentVerse = startVerse;
       notifyListeners();
       return true;
     } catch (_) {
+      if (_stale(gen)) return false;
       usingHuman = false;
       note = 'Human narration is unavailable offline for this chapter. Using device voice.';
       return false;
     }
   }
 
-  Future<void> _playDevice(AudioChapterRequest request, int startVerse) async {
-    await _stopEngines(keepSpeech: false);
+  Future<void> _playDevice(
+    AudioChapterRequest request,
+    int startVerse,
+    int gen,
+  ) async {
+    if (_stale(gen)) return;
     usingHuman = false;
     _timings = null;
     final speech = _speech ??= speechFactory();
     await speech.prepare(speed: speed);
+    if (_stale(gen)) return;
     _speakIndex = request.verses.indexWhere((v) => v.verse >= startVerse);
     if (_speakIndex < 0) _speakIndex = 0;
     currentVerse = request.verses[_speakIndex].verse;
     status = AudioStatus.playing;
     notifyListeners();
-    unawaited(_speakCurrent());
+    unawaited(_speakCurrent(gen));
   }
 
-  Future<void> _speakCurrent() async {
+  Future<void> _speakCurrent(int gen) async {
     final request = current;
     final speech = _speech;
-    if (request == null || speech == null) return;
+    if (_stale(gen) || request == null || speech == null) return;
     if (_speakIndex < 0 || _speakIndex >= request.verses.length) {
-      await _onChapterFinished();
+      await _onChapterFinished(gen);
       return;
     }
     currentVerse = request.verses[_speakIndex].verse;
@@ -318,14 +356,15 @@ class AudioController extends ChangeNotifier {
     try {
       await speech.speak(request.verses[_speakIndex].text);
     } catch (e) {
+      if (_stale(gen)) return;
       status = AudioStatus.idle;
       error = 'Device voice could not start: $e';
       notifyListeners();
       return;
     }
-    if (_disposed || status != AudioStatus.playing || usingHuman) return;
+    if (_stale(gen) || status != AudioStatus.playing || usingHuman) return;
     _speakIndex += 1;
-    await _speakCurrent();
+    await _speakCurrent(gen);
   }
 
   @override
@@ -359,12 +398,13 @@ class AudioController extends ChangeNotifier {
   }
 
   Future<void> resume() async {
+    final gen = _generation;
     status = AudioStatus.playing;
     notifyListeners();
     if (usingHuman) {
       await _player?.resume();
     } else {
-      unawaited(_speakCurrent());
+      unawaited(_speakCurrent(gen));
     }
   }
 
@@ -377,8 +417,9 @@ class AudioController extends ChangeNotifier {
   Future<void> skipChapter(int delta) async {
     final stepper = stepChapter;
     if (stepper == null) return;
+    final gen = _generation;
     final next = await stepper(delta);
-    if (next == null) return;
+    if (_stale(gen) || next == null) return;
     await playRequest(
       next,
       startVerse: next.verses.isEmpty ? 1 : next.verses.first.verse,
@@ -386,6 +427,7 @@ class AudioController extends ChangeNotifier {
   }
 
   Future<void> stop({bool hide = true}) async {
+    _generation++;
     await _stopEngines();
     if (_disposed) return;
     status = AudioStatus.idle;
@@ -397,8 +439,8 @@ class AudioController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _onChapterFinished() async {
-    if (_disposed || _advancing) return;
+  Future<void> _onChapterFinished(int gen) async {
+    if (_stale(gen) || _advancing) return;
     _advancing = true;
     try {
       final stepper = stepChapter;
@@ -407,6 +449,7 @@ class AudioController extends ChangeNotifier {
         return;
       }
       final next = await stepper(1);
+      if (_stale(gen)) return;
       if (next == null) {
         await stop(hide: false);
         return;
@@ -420,11 +463,12 @@ class AudioController extends ChangeNotifier {
     }
   }
 
-  void _listenPlayer(ChapterPlayer player) {
+  void _listenPlayer(ChapterPlayer player, int gen) {
     _posSub?.cancel();
     _durSub?.cancel();
     _doneSub?.cancel();
     _posSub = player.positionStream.listen((p) {
+      if (_stale(gen)) return;
       position = p;
       final request = current;
       if (request != null && _timings != null) {
@@ -435,23 +479,30 @@ class AudioController extends ChangeNotifier {
       notifyListeners();
     });
     _durSub = player.durationStream.listen((d) {
+      if (_stale(gen)) return;
       duration = d ?? Duration.zero;
       notifyListeners();
     });
     _doneSub = player.completedStream.listen((_) {
-      unawaited(_onChapterFinished());
+      if (_stale(gen)) return;
+      unawaited(_onChapterFinished(gen));
     });
   }
 
-  Future<ChapterTimings?> _loadTimings(AudioChapterRequest request) async {
+  Future<ChapterTimings?> _loadTimings(
+    AudioChapterRequest request,
+    int gen,
+  ) async {
     if (!isBsbVersion(request.versionCode)) return null;
     final cache = await _ensureCache();
+    if (_stale(gen)) return null;
     final cached = cache.timingsFile(
       bookCode: request.bookCode,
       chapter: request.chapter,
       narratorId: narratorId,
     );
     if (await cached.exists()) {
+      if (_stale(gen)) return null;
       return parseTimingsJson(await cached.readAsString());
     }
     for (final url in [
@@ -461,10 +512,11 @@ class AudioController extends ChangeNotifier {
     ]) {
       try {
         final body = await textFetcher(Uri.parse(url));
+        if (_stale(gen)) return null;
         if (body == null) continue;
         final parsed = parseTimingsJson(body);
         if (parsed == null) continue;
-        await cached.writeAsString(body);
+        await cache.writeTimings(cached, body);
         return parsed;
       } catch (_) {
         continue;
@@ -477,6 +529,7 @@ class AudioController extends ChangeNotifier {
     AudioChapterRequest request,
     String url,
     AudioCache cache,
+    int gen,
   ) async {
     try {
       final dest = cache.audioFile(
@@ -485,8 +538,8 @@ class AudioController extends ChangeNotifier {
         chapter: request.chapter,
         narratorId: narratorId,
       );
-      if (await dest.exists()) return;
-      await downloader(Uri.parse(url), dest);
+      await cache.downloadOnce(Uri.parse(url), dest, downloader: downloader);
+      if (_stale(gen)) return;
       cacheBytes = await cache.sizeBytes();
       notifyListeners();
     } catch (_) {
@@ -519,6 +572,7 @@ class AudioController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _generation++;
     unawaited(_player?.dispose() ?? Future.value());
     unawaited(_speech?.dispose() ?? Future.value());
     super.dispose();

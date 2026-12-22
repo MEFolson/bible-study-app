@@ -63,4 +63,77 @@ void main() {
       isNull,
     );
   });
+
+  test('writes timings JSON atomically', () async {
+    final dest = cache.timingsFile(
+      bookCode: 'GEN',
+      chapter: 1,
+      narratorId: 'souer',
+    );
+    await cache.writeTimings(dest, '{"verses":[0.0,4.0]}');
+    expect(await dest.readAsString(), '{"verses":[0.0,4.0]}');
+    expect(File('${dest.path}.part').existsSync(), isFalse);
+  });
+
+  test('deduplicates concurrent downloads for the same cache key', () async {
+    var calls = 0;
+    final dest = cache.audioFile(
+      versionCode: 'engbsb',
+      bookCode: 'GEN',
+      chapter: 1,
+    );
+    Future<void> slow(Uri url, File file) async {
+      calls += 1;
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await file.writeAsBytes([1, 2, 3, 4]);
+    }
+
+    await Future.wait([
+      cache.downloadOnce(
+        Uri.parse('https://example.test/a.mp3'),
+        dest,
+        downloader: slow,
+      ),
+      cache.downloadOnce(
+        Uri.parse('https://example.test/a.mp3'),
+        dest,
+        downloader: slow,
+      ),
+    ]);
+    expect(calls, 1);
+    expect(await dest.length(), 4);
+  });
+
+  test('accepts audio content types and rejects HTML error pages', () {
+    expect(isAllowedAudioContentType('audio/mpeg'), isTrue);
+    expect(isAllowedAudioContentType('application/octet-stream'), isTrue);
+    expect(isAllowedAudioContentType('text/html'), isFalse);
+  });
+
+  test('downloadToFile rejects HTML and incomplete bodies', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    server.listen((request) async {
+      if (request.uri.path == '/ok.mp3') {
+        request.response.headers.contentType = ContentType('audio', 'mpeg');
+        request.response.add([1, 2, 3, 4, 5]);
+      } else {
+        request.response.headers.contentType = ContentType.html;
+        request.response.write('<html>missing</html>');
+      }
+      await request.response.close();
+    });
+    final base = 'http://127.0.0.1:${server.port}';
+    final ok = File('${dir.path}/ok.mp3');
+    await downloadToFile(Uri.parse('$base/ok.mp3'), ok);
+    expect(await ok.length(), 5);
+
+    final html = File('${dir.path}/page.mp3');
+    await expectLater(
+      downloadToFile(Uri.parse('$base/page.html'), html),
+      throwsA(isA<HttpException>()),
+    );
+    expect(html.existsSync(), isFalse);
+    expect(File('${html.path}.part').existsSync(), isFalse);
+  });
 }

@@ -70,20 +70,24 @@ class JustAudioChapterPlayer implements ChapterPlayer {
   @override
   Future<void> playUrl(String url) async {
     await _player.setUrl(url);
-    await _player.play();
+    // just_audio's play() completes only when playback pauses, stops, or ends
+    // on iOS and Android. Waiting here would leave the controller in loading.
+    unawaited(_player.play().catchError((_) {}));
   }
 
   @override
   Future<void> playFile(String path) async {
     await _player.setFilePath(path);
-    await _player.play();
+    unawaited(_player.play().catchError((_) {}));
   }
 
   @override
   Future<void> pause() => _player.pause();
 
   @override
-  Future<void> resume() => _player.play();
+  Future<void> resume() async {
+    unawaited(_player.play().catchError((_) {}));
+  }
 
   @override
   Future<void> seek(Duration position) => _player.seek(position);
