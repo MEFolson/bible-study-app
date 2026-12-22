@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
+import '../audio/audio_controller.dart';
+import '../audio/audio_player_bar.dart';
 import '../data/bible_repository.dart';
 import '../data/models.dart';
 import '../data/user_repository.dart';
@@ -64,6 +66,9 @@ class _ReaderScreenState extends State<ReaderScreen>
   Version? selectedWordVersion;
   int? selectedVerse;
   Set<int> noted = {};
+  late final AudioController audio = AudioController(user: user);
+  int? _lastAudioVerse;
+  bool _audioNavigating = false;
 
   @override
   void initState() {
@@ -102,6 +107,10 @@ class _ReaderScreenState extends State<ReaderScreen>
     fontSize =
         double.tryParse(user.get('font_size') ?? '') ??
         ((Platform.isAndroid || Platform.isIOS) ? 16 : 18);
+    audio.restoreSettings();
+    audio.loadCurrent = () async => _audioRequest();
+    audio.stepChapter = _stepAudioChapter;
+    audio.addListener(_onAudioChanged);
     book =
         bible.bookByCode[o.gotoBook ?? user.get('book') ?? 'GEN'] ??
         bible.books.first;
@@ -189,6 +198,9 @@ class _ReaderScreenState extends State<ReaderScreen>
     if (_scaffold.currentState?.isEndDrawerOpen ?? false) {
       Navigator.of(context).pop();
     }
+    if (!_audioNavigating && audio.isActive) {
+      audio.stop();
+    }
     setState(() {
       book = b;
       chapter = c;
@@ -255,6 +267,16 @@ class _ReaderScreenState extends State<ReaderScreen>
         titleSpacing: 8,
         actions: [
           IconButton(
+            key: const Key('reader.listen'),
+            tooltip: 'Listen',
+            icon: Icon(
+              audio.status == AudioStatus.playing
+                  ? Icons.pause_circle_outline
+                  : Icons.play_circle_outline,
+            ),
+            onPressed: _toggleListen,
+          ),
+          IconButton(
             key: const Key('reader.search'),
             tooltip: 'Search',
             icon: const Icon(Icons.search),
@@ -292,6 +314,16 @@ class _ReaderScreenState extends State<ReaderScreen>
           ],
         ),
       ),
+      bottomNavigationBar: audio.visible
+          ? AudioPlayerBar(
+              audio: audio,
+              onOpenSettings: () => showAudioSettingsSheet(
+                context: context,
+                audio: audio,
+                bsbActive: english.code == 'engbsb',
+              ),
+            )
+          : null,
       body: Row(
         children: [
           Expanded(
@@ -338,6 +370,8 @@ class _ReaderScreenState extends State<ReaderScreen>
                                 stacked: narrow,
                                 selected: rows[i].verse == selectedVerse,
                                 hasNote: noted.contains(rows[i].verse),
+                                audioActive:
+                                    rows[i].verse == audio.currentVerse,
                                 selectedWordId: selectedWord?.id,
                                 onVerseTap: () => setState(() {
                                   selectedVerse = rows[i].verse;
@@ -346,6 +380,8 @@ class _ReaderScreenState extends State<ReaderScreen>
                                     _scaffold.currentState?.openEndDrawer();
                                   }
                                 }),
+                                onVerseLongPress: () =>
+                                    _listenFrom(rows[i].verse),
                                 onXrefTap: () => setState(() {
                                   selectedVerse = rows[i].verse;
                                   _tabs.index = 1;
@@ -861,8 +897,100 @@ class _ReaderScreenState extends State<ReaderScreen>
     );
   }
 
+  Version? _audioVersion() {
+    if (english.language == 'eng') return english;
+    if (compareMode) {
+      for (final code in compareCodes) {
+        final v = bible.versionByCode[code];
+        if (v != null && v.language == 'eng' && v.hasText) return v;
+      }
+    }
+    final saved = user.get('english');
+    final fallback = saved == null ? null : bible.versionByCode[saved];
+    if (fallback != null && fallback.language == 'eng' && fallback.hasText) {
+      return fallback;
+    }
+    return bible.versionByCode['engbsb'] ?? bible.versionByCode['eng-kjv2006'];
+  }
+
+  AudioChapterRequest? _audioRequest({int? startVerse}) {
+    final version = _audioVersion();
+    if (version == null) {
+      return AudioChapterRequest(
+        versionCode: english.code,
+        versionName: english.name,
+        language: english.language,
+        bookCode: book.code,
+        bookName: book.name,
+        chapter: chapter,
+        startVerse: startVerse ?? focusVerse ?? 1,
+        verses: const [],
+        englishAvailable: false,
+      );
+    }
+    final cells = bible.textCells(version, book.id, chapter);
+    final verses = [
+      for (final entry in cells.entries)
+        if ((entry.value.text ?? '').trim().isNotEmpty)
+          SpokenVerse(entry.key, entry.value.text!),
+    ]..sort((a, b) => a.verse.compareTo(b.verse));
+    return AudioChapterRequest(
+      versionCode: version.code,
+      versionName: version.name,
+      language: version.language,
+      bookCode: book.code,
+      bookName: book.name,
+      chapter: chapter,
+      startVerse: startVerse ?? selectedVerse ?? focusVerse ?? 1,
+      verses: verses,
+      englishAvailable: true,
+    );
+  }
+
+  Future<AudioChapterRequest?> _stepAudioChapter(int delta) async {
+    _audioNavigating = true;
+    _step(delta);
+    _audioNavigating = false;
+    return _audioRequest(startVerse: 1);
+  }
+
+  Future<void> _toggleListen() async {
+    if (audio.status == AudioStatus.playing) {
+      await audio.pause();
+      return;
+    }
+    if (audio.status == AudioStatus.paused) {
+      await audio.resume();
+      return;
+    }
+    await audio.playCurrent(startVerse: selectedVerse ?? focusVerse);
+  }
+
+  Future<void> _listenFrom(int verse) async {
+    setState(() => selectedVerse = verse);
+    await audio.playCurrent(startVerse: verse);
+  }
+
+  void _onAudioChanged() {
+    if (!mounted) return;
+    setState(() {});
+    final verse = audio.currentVerse;
+    if (verse == null || verse == _lastAudioVerse) return;
+    _lastAudioVerse = verse;
+    final index = rows.indexWhere((r) => r.verse == verse);
+    if (index < 0 || !_scroll.isAttached) return;
+    _scroll.scrollTo(
+      index: index,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOut,
+      alignment: 0.15,
+    );
+  }
+
   @override
   void dispose() {
+    audio.removeListener(_onAudioChanged);
+    audio.dispose();
     _tabs.dispose();
     super.dispose();
   }

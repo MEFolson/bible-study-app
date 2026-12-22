@@ -1,6 +1,6 @@
 # Zagros Bible Study reader (Windows, Android, iPhone)
 
-A fully offline Flutter reader for `bible.sqlite`, the database built by `../pipeline`. It reads only that local file and never downloads texts. Windows, Android and iPhone are the targets; the Linux build exists only so Hebrew and Greek rendering can be checked on the build box.
+A Flutter reader for `bible.sqlite`, the database built by `../pipeline`. Bible texts stay on the device. Optional chapter audio can stream public-domain BSB and WEB recordings and cache those MP3 files for later offline listening; every other English translation is read with the device voice. Windows, Android and iPhone are the targets; the Linux build exists only so Hebrew and Greek rendering can be checked on the build box.
 
 **Android and iPhone:** see `../MOBILE.md`. In short: install the Android APK from the GitHub release by opening it on the phone and allowing installs from that source; the first launch takes about a minute while the database is unpacked; an iPhone build needs a Mac and an Apple Developer account, which are parked.
 
@@ -40,7 +40,7 @@ python3 tool/pack_db.py
 
 4. For a version you can start without Flutter: `flutter build windows`. The program is then `build\windows\x64\runner\Release\bible_study.exe`. Keep the whole `Release` folder together.
 
-The first build needs internet access once: `flutter pub get` fetches packages and the `sqlite3` package fetches its prebuilt SQLite library (with full text search) during the build. Running the app never uses the network.
+The first build needs internet access once: `flutter pub get` fetches packages and the `sqlite3` package fetches its prebuilt SQLite library (with full text search) during the build. Reading the Bible texts never uses the network. Streaming chapter audio does, until that chapter is cached.
 
 ## Where to put bible.sqlite
 
@@ -73,6 +73,7 @@ Notes are written to a separate `user.sqlite` in the app's support folder, under
 * Notes stub: two separate tabs, "What the text says" and "Interpretation", saved per verse in user.sqlite. Notes never appear inside the Bible text.
 * Search (the magnifying glass in the top bar, since 1.0.2): searches the chosen translation, or every text, through the offline `verse_fts` index. Words must all appear; put a phrase in "quotes"; end a word with * to match its beginning. Accents, Hebrew vowel points and capitals are ignored for matching only, using the same fold as `pipeline/build.py`. Typing Hebrew searches the Hebrew Old Testament and typing Greek searches the Greek texts. Matches are highlighted; tap a result to open that verse in the reader, in the text it was found in.
 * Larger and smaller text, settings remembered between runs, and a Sources and licences screen read from the database.
+* Listen: the play button in the top bar reads the current chapter. BSB can use Bob Souer, Barry Hays, or Jordan Gilbert. WEB uses the public-domain eBible.org recording. Other English texts use the device voice. Long-press a verse number to start from that verse. Cached audio size and a clear-cache control are in the audio settings sheet.
 
 ## Signing a release APK
 

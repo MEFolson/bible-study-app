@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'audio/audio_engine.dart';
 import 'data/bible_repository.dart';
 import 'data/bundled_db.dart';
 import 'data/db_locator.dart';
@@ -12,6 +13,7 @@ import 'settings/text_styles.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  await configurePlaybackSession();
   final opts = LaunchOptions.parse(args);
   String? dbPath;
   if (Platform.isAndroid || Platform.isIOS) {

@@ -92,3 +92,9 @@ Full details: `pipeline/importers.py` and `pipeline/expected/reference_differenc
 ## Fonts
 
 Ezra SIL 2.51 and Gentium 7.000, both SIL Open Font License 1.1 (Ezra SIL's Hebrew layout code MIT). See `LICENSES/fonts/README.md`.
+
+## Audio
+
+* BSB Audio by Bob Souer, Barry Hays, and Jordan Gilbert. CC0 1.0 Public Domain. Chapter MP3 files are streamed from `https://openbible.com/audio/` and cached on the device.
+* WEB Audio. Public Domain. Chapter MP3 files are streamed from the eBible.org World English Bible British Edition recording at `https://ebible.org/eng-webbe/mp3/` and cached on the device.
+* Other English translations, and any chapter whose recording is missing or unavailable offline, are read with the device text-to-speech voice.
