@@ -335,16 +335,26 @@ class AscClient:
             body = self.get(next_path)
             items.extend(body.get("data") or [])
             next_url = (body.get("links") or {}).get("next")
-            if not next_url:
-                next_path = None
-            elif next_url.startswith(API_BASE):
-                next_path = next_url[len(API_BASE) :]
-            elif next_url.startswith("/"):
-                next_path = next_url
-            else:
-                raise AscError("unexpected App Store Connect pagination URL")
+            next_path = _next_page_path(next_url) if next_url else None
             pages += 1
         return items
+
+
+def _next_page_path(next_url: str) -> str:
+    """Return a same-host App Store Connect path, or raise if the URL is off-host."""
+    if next_url.startswith("/") and not next_url.startswith("//"):
+        return next_url
+    parsed = urllib.parse.urlparse(next_url)
+    if (
+        parsed.scheme == "https"
+        and parsed.netloc == "api.appstoreconnect.apple.com"
+        and parsed.path.startswith("/")
+    ):
+        path = parsed.path
+        if parsed.query:
+            path += "?" + parsed.query
+        return path
+    raise AscError("unexpected App Store Connect pagination URL")
 
 
 def _group_from_resource(item: Mapping[str, Any]) -> BetaGroup:
@@ -460,6 +470,62 @@ def _pre_release_version(resource: Mapping[str, Any], included: Mapping[tuple[st
     return ""
 
 
+def _confirm_marketing_version(
+    client: AscClient,
+    resource: Mapping[str, Any],
+    included: Mapping[tuple[str, str], dict[str, Any]],
+) -> str:
+    """Return the build's marketing version only when App Store Connect confirms it."""
+    marketing = _pre_release_version(resource, included)
+    if marketing:
+        return marketing
+    build_id = str(resource.get("id") or "")
+    if not build_id:
+        return ""
+    status, body = client.request(
+        "GET",
+        f"/v1/builds/{_quote(build_id)}/preReleaseVersion?fields[preReleaseVersions]=version",
+    )
+    if status != 200:
+        return ""
+    data = body.get("data") if isinstance(body, dict) else None
+    if not isinstance(data, dict):
+        return ""
+    return str((data.get("attributes") or {}).get("version") or "")
+
+
+def _build_info_from_resource(item: Mapping[str, Any], marketing: str) -> BuildInfo:
+    attrs = item.get("attributes") or {}
+    return BuildInfo(
+        id=str(item.get("id") or ""),
+        version=marketing,
+        build_number=str(attrs.get("version") or ""),
+        processing_state=str(attrs.get("processingState") or ""),
+        uploaded_date=str(attrs.get("uploadedDate") or ""),
+        audience_type=str(attrs.get("buildAudienceType") or ""),
+        expired=bool(attrs.get("expired")),
+    )
+
+
+def _matching_builds(
+    client: AscClient,
+    body: Mapping[str, Any],
+    version: str,
+    build_number: str,
+) -> list[BuildInfo]:
+    included = _included_index(body)
+    matches: list[BuildInfo] = []
+    for item in body.get("data") or []:
+        attrs = item.get("attributes") or {}
+        if str(attrs.get("version") or "") != str(build_number):
+            continue
+        marketing = _confirm_marketing_version(client, item, included)
+        if marketing != str(version):
+            continue
+        matches.append(_build_info_from_resource(item, marketing))
+    return matches
+
+
 def find_build(
     client: AscClient,
     app_id: str,
@@ -475,26 +541,7 @@ def find_build(
         "&fields[preReleaseVersions]=version"
         "&limit=10"
     )
-    body = client.get(path)
-    included = _included_index(body)
-    matches: list[BuildInfo] = []
-    for item in body.get("data") or []:
-        attrs = item.get("attributes") or {}
-        marketing = _pre_release_version(item, included)
-        info = BuildInfo(
-            id=str(item.get("id") or ""),
-            version=marketing or version,
-            build_number=str(attrs.get("version") or ""),
-            processing_state=str(attrs.get("processingState") or ""),
-            uploaded_date=str(attrs.get("uploadedDate") or ""),
-            audience_type=str(attrs.get("buildAudienceType") or ""),
-            expired=bool(attrs.get("expired")),
-        )
-        if info.build_number != str(build_number):
-            continue
-        if marketing and marketing != str(version):
-            continue
-        matches.append(info)
+    matches = _matching_builds(client, client.get(path), version, build_number)
     if not matches:
         # The version filter can lag while Apple is still creating the pre-release version.
         fallback = client.get(
@@ -505,25 +552,7 @@ def find_build(
             "&fields[preReleaseVersions]=version"
             "&limit=10"
         )
-        included = _included_index(fallback)
-        for item in fallback.get("data") or []:
-            attrs = item.get("attributes") or {}
-            marketing = _pre_release_version(item, included)
-            if str(attrs.get("version") or "") != str(build_number):
-                continue
-            if marketing and marketing != str(version):
-                continue
-            matches.append(
-                BuildInfo(
-                    id=str(item.get("id") or ""),
-                    version=marketing or version,
-                    build_number=str(attrs.get("version") or ""),
-                    processing_state=str(attrs.get("processingState") or ""),
-                    uploaded_date=str(attrs.get("uploadedDate") or ""),
-                    audience_type=str(attrs.get("buildAudienceType") or ""),
-                    expired=bool(attrs.get("expired")),
-                )
-            )
+        matches = _matching_builds(client, fallback, version, build_number)
     if not matches:
         return None
     if len(matches) > 1:

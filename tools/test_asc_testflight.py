@@ -537,5 +537,191 @@ class StatusTests(unittest.TestCase):
         self.assertIn("No builds found.", stdout.getvalue())
 
 
+class FindBuildVersionTests(unittest.TestCase):
+    def test_skips_same_build_number_when_marketing_version_cannot_be_confirmed(self) -> None:
+        calls: list[str] = []
+
+        def http(method: str, url: str, headers: dict[str, str], body: Optional[bytes]) -> tuple[int, Any]:
+            parsed = urlparse(url)
+            calls.append(parsed.path)
+            if parsed.path == "/v1/builds":
+                return 200, {
+                    "data": [
+                        {
+                            "type": "builds",
+                            "id": "old-build-42",
+                            "attributes": {
+                                "version": BUILD_NUMBER,
+                                "uploadedDate": "2026-11-01T11:00:00Z",
+                                "processingState": "VALID",
+                                "expired": False,
+                                "buildAudienceType": "APP_STORE_ELIGIBLE",
+                            },
+                            "relationships": {
+                                "preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": "prv-old"}}
+                            },
+                        }
+                    ],
+                    "included": [],
+                }
+            if parsed.path == "/v1/builds/old-build-42/preReleaseVersion":
+                return 404, {"errors": [{"code": "NOT_FOUND"}]}
+            return 500, {"errors": [{"code": "UNEXPECTED", "detail": parsed.path}]}
+
+        client = asc.AscClient("issuer-id", "KEYID123", PRIVATE_KEY, http=http)
+        found = asc.find_build(client, APP_ID, VERSION, BUILD_NUMBER)
+        self.assertIsNone(found)
+        self.assertIn("/v1/builds/old-build-42/preReleaseVersion", calls)
+
+    def test_poll_keeps_waiting_until_confirmed_matching_version_appears(self) -> None:
+        state = {"ready": False}
+
+        def http(method: str, url: str, headers: dict[str, str], body: Optional[bytes]) -> tuple[int, Any]:
+            parsed = urlparse(url)
+            if parsed.path == "/v1/builds" and not state["ready"]:
+                return 200, {
+                    "data": [
+                        {
+                            "type": "builds",
+                            "id": "old-build-42",
+                            "attributes": {
+                                "version": BUILD_NUMBER,
+                                "processingState": "VALID",
+                                "uploadedDate": "2026-11-01T11:00:00Z",
+                            },
+                        }
+                    ],
+                    "included": [],
+                }
+            if parsed.path == "/v1/builds/old-build-42/preReleaseVersion":
+                return 200, {"data": {"type": "preReleaseVersions", "id": "prv-old", "attributes": {"version": "1.0.3"}}}
+            if parsed.path == "/v1/builds":
+                return 200, {
+                    "data": [
+                        {
+                            "type": "builds",
+                            "id": BUILD_ID,
+                            "attributes": {
+                                "version": BUILD_NUMBER,
+                                "processingState": "VALID",
+                                "uploadedDate": "2026-12-22T11:00:00Z",
+                                "buildAudienceType": "APP_STORE_ELIGIBLE",
+                            },
+                            "relationships": {
+                                "preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": "prv-1"}}
+                            },
+                        }
+                    ],
+                    "included": [
+                        {"type": "preReleaseVersions", "id": "prv-1", "attributes": {"version": VERSION}}
+                    ],
+                }
+            return 500, {"errors": [{"code": "UNEXPECTED", "detail": parsed.path}]}
+
+        clock = FakeClock()
+
+        def sleeper(seconds: float) -> None:
+            clock.sleep(seconds)
+            state["ready"] = True
+
+        client = asc.AscClient(
+            "issuer-id",
+            "KEYID123",
+            PRIVATE_KEY,
+            http=http,
+            now=clock.time,
+            sleeper=sleeper,
+        )
+        logs: list[str] = []
+        build = asc.poll_for_valid_build(
+            client,
+            APP_ID,
+            VERSION,
+            BUILD_NUMBER,
+            timeout_seconds=30,
+            interval_seconds=5,
+            log=logs.append,
+        )
+        self.assertEqual(build.id, BUILD_ID)
+        self.assertEqual(build.version, VERSION)
+        self.assertTrue(any("not visible" in line for line in logs))
+
+    def test_confirms_version_via_pre_release_version_endpoint(self) -> None:
+        def http(method: str, url: str, headers: dict[str, str], body: Optional[bytes]) -> tuple[int, Any]:
+            parsed = urlparse(url)
+            if parsed.path == "/v1/builds":
+                return 200, {
+                    "data": [
+                        {
+                            "type": "builds",
+                            "id": BUILD_ID,
+                            "attributes": {
+                                "version": BUILD_NUMBER,
+                                "processingState": "VALID",
+                                "uploadedDate": "2026-12-22T11:00:00Z",
+                            },
+                        }
+                    ],
+                    "included": [],
+                }
+            if parsed.path == f"/v1/builds/{BUILD_ID}/preReleaseVersion":
+                return 200, {
+                    "data": {
+                        "type": "preReleaseVersions",
+                        "id": "prv-1",
+                        "attributes": {"version": VERSION},
+                    }
+                }
+            return 500, {"errors": [{"code": "UNEXPECTED", "detail": parsed.path}]}
+
+        client = asc.AscClient("issuer-id", "KEYID123", PRIVATE_KEY, http=http)
+        found = asc.find_build(client, APP_ID, VERSION, BUILD_NUMBER)
+        self.assertIsNotNone(found)
+        self.assertEqual(found.id, BUILD_ID)
+        self.assertEqual(found.version, VERSION)
+
+
+class PaginationSafetyTests(unittest.TestCase):
+    def test_rejects_spoofed_next_page_host(self) -> None:
+        requested: list[str] = []
+
+        def http(method: str, url: str, headers: dict[str, str], body: Optional[bytes]) -> tuple[int, Any]:
+            requested.append(url)
+            return 200, {
+                "data": [{"type": "builds", "id": "build-1"}],
+                "links": {"next": "https://api.appstoreconnect.apple.com.evil.example/v1/builds"},
+            }
+
+        client = asc.AscClient("issuer-id", "KEYID123", PRIVATE_KEY, http=http)
+        with self.assertRaises(asc.AscError) as ctx:
+            client.paged_get("/v1/builds")
+        self.assertIn("pagination URL", str(ctx.exception))
+        self.assertEqual(requested, ["https://api.appstoreconnect.apple.com/v1/builds"])
+        self.assertFalse(any("evil.example" in url for url in requested))
+
+    def test_follows_legitimate_app_store_connect_next_page(self) -> None:
+        requested: list[str] = []
+
+        def http(method: str, url: str, headers: dict[str, str], body: Optional[bytes]) -> tuple[int, Any]:
+            requested.append(url)
+            if "cursor=page2" in url:
+                return 200, {"data": [{"type": "builds", "id": "build-2"}]}
+            return 200, {
+                "data": [{"type": "builds", "id": "build-1"}],
+                "links": {"next": "https://api.appstoreconnect.apple.com/v1/builds?cursor=page2"},
+            }
+
+        client = asc.AscClient("issuer-id", "KEYID123", PRIVATE_KEY, http=http)
+        items = client.paged_get("/v1/builds")
+        self.assertEqual([item["id"] for item in items], ["build-1", "build-2"])
+        self.assertEqual(
+            requested,
+            [
+                "https://api.appstoreconnect.apple.com/v1/builds",
+                "https://api.appstoreconnect.apple.com/v1/builds?cursor=page2",
+            ],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
