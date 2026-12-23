@@ -73,7 +73,7 @@ Notes are written to a separate `user.sqlite` in the app's support folder, under
 * Notes stub: two separate tabs, "What the text says" and "Interpretation", saved per verse in user.sqlite. Notes never appear inside the Bible text.
 * Search (the magnifying glass in the top bar, since 1.0.2): searches the chosen translation, or every text, through the offline `verse_fts` index. Words must all appear; put a phrase in "quotes"; end a word with * to match its beginning. Accents, Hebrew vowel points and capitals are ignored for matching only, using the same fold as `pipeline/build.py`. Typing Hebrew searches the Hebrew Old Testament and typing Greek searches the Greek texts. Matches are highlighted; tap a result to open that verse in the reader, in the text it was found in.
 * Larger and smaller text, settings remembered between runs, and a Sources and licences screen read from the database.
-* Listen: the play button in the top bar reads the current chapter. BSB can use Bob Souer, Barry Hays, or Jordan Gilbert. WEB uses the public-domain eBible.org recording. Other English texts use the device voice. Long-press a verse number to start from that verse. Cached audio size and a clear-cache control are in the audio settings sheet.
+* Listen: the play button in the top bar reads the current chapter. BSB can use Bob Souer, Barry Hays, or Jordan Gilbert. World English Bible Classic (`eng-web`) uses Winfred W. Henson’s public-domain WEBW recording. The other WEB editions use the public-domain eBible.org British Edition recording. Other English texts use the device voice. Long-press a verse number to start from that verse. Cached audio size and a clear-cache control are in the audio settings sheet.
 
 ## Signing a release APK
 
