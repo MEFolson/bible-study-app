@@ -169,6 +169,7 @@ Future<void> showAudioSettingsSheet({
   required BuildContext context,
   required AudioController audio,
   required bool bsbActive,
+  String? versionCode,
 }) async {
   await audio.refreshCacheSize();
   if (!context.mounted) return;
@@ -232,6 +233,21 @@ Future<void> showAudioSettingsSheet({
                           onSelected: (_) => audio.setNarrator(n.id),
                         ),
                     ],
+                  ),
+                ],
+                if (versionCode != null &&
+                    isWebClassicVersion(versionCode)) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'World English Bible Classic uses Winfred W. Henson’s public-domain recording, which says “Yahweh”. If that chapter cannot be streamed or cached, the device voice reads the eng-web text.',
+                    key: Key('audio.webw-note'),
+                  ),
+                ] else if (versionCode != null &&
+                    isWebBritishVersion(versionCode)) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'This World English Bible edition writes “the LORD” and uses the British Edition recording. If that chapter cannot be streamed or cached, the device voice reads this text.',
+                    key: Key('audio.webbe-note'),
                   ),
                 ],
                 const SizedBox(height: 12),

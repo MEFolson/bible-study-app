@@ -18,17 +18,36 @@ Future<void> configurePlaybackSession() async {
   }
 }
 
+/// One chapter in a human-narration playlist: a remote MP3 or a cached file.
+class ChapterAudioSource {
+  final String? url;
+  final String? filePath;
+  const ChapterAudioSource.url(this.url) : filePath = null;
+  const ChapterAudioSource.file(this.filePath) : url = null;
+
+  bool get isFile => filePath != null;
+}
+
 abstract class ChapterPlayer {
   Stream<Duration> get positionStream;
   Stream<Duration?> get durationStream;
   Stream<bool> get playingStream;
   Stream<void> get completedStream;
+  Stream<int> get currentIndexStream;
+  Stream<Object> get errorStream;
   Duration get position;
   Duration? get duration;
   bool get playing;
+  int get currentIndex;
   Future<void> setSpeed(double speed);
   Future<void> playUrl(String url);
   Future<void> playFile(String path);
+
+  /// Load the current chapter and, when available, the next chapter so native
+  /// playback can continue after the current MP3 ends, including on a locked
+  /// iPhone screen.
+  Future<void> playSources(List<ChapterAudioSource> sources);
+  Future<void> appendSource(ChapterAudioSource source);
   Future<void> pause();
   Future<void> resume();
   Future<void> seek(Duration position);
@@ -39,7 +58,9 @@ abstract class ChapterPlayer {
 class JustAudioChapterPlayer implements ChapterPlayer {
   final AudioPlayer _player = AudioPlayer();
   final _completed = StreamController<void>.broadcast();
+  final _errors = StreamController<Object>.broadcast();
   StreamSubscription<PlayerState>? _sub;
+  StreamSubscription<PlaybackEvent>? _eventSub;
 
   JustAudioChapterPlayer() {
     _sub = _player.playerStateStream.listen((state) {
@@ -47,6 +68,18 @@ class JustAudioChapterPlayer implements ChapterPlayer {
         _completed.add(null);
       }
     });
+    _eventSub = _player.playbackEventStream.listen(
+      (_) {},
+      onError: (Object e, StackTrace _) {
+        _errors.add(e);
+      },
+    );
+  }
+
+  AudioSource _audioSource(ChapterAudioSource source) {
+    final path = source.filePath;
+    if (path != null) return AudioSource.file(path);
+    return AudioSource.uri(Uri.parse(source.url!));
   }
 
   @override
@@ -58,27 +91,46 @@ class JustAudioChapterPlayer implements ChapterPlayer {
   @override
   Stream<void> get completedStream => _completed.stream;
   @override
+  Stream<int> get currentIndexStream =>
+      _player.currentIndexStream.map((index) => index ?? 0);
+  @override
+  Stream<Object> get errorStream => _errors.stream;
+  @override
   Duration get position => _player.position;
   @override
   Duration? get duration => _player.duration;
   @override
   bool get playing => _player.playing;
+  @override
+  int get currentIndex => _player.currentIndex ?? 0;
 
   @override
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
 
   @override
-  Future<void> playUrl(String url) async {
-    await _player.setUrl(url);
+  Future<void> playUrl(String url) =>
+      playSources([ChapterAudioSource.url(url)]);
+
+  @override
+  Future<void> playFile(String path) =>
+      playSources([ChapterAudioSource.file(path)]);
+
+  @override
+  Future<void> playSources(List<ChapterAudioSource> sources) async {
+    if (sources.isEmpty) {
+      throw ArgumentError('sources must not be empty');
+    }
+    await _player.setAudioSources([
+      for (final source in sources) _audioSource(source),
+    ]);
     // just_audio's play() completes only when playback pauses, stops, or ends
     // on iOS and Android. Waiting here would leave the controller in loading.
     unawaited(_player.play().catchError((_) {}));
   }
 
   @override
-  Future<void> playFile(String path) async {
-    await _player.setFilePath(path);
-    unawaited(_player.play().catchError((_) {}));
+  Future<void> appendSource(ChapterAudioSource source) {
+    return _player.addAudioSource(_audioSource(source));
   }
 
   @override
@@ -98,7 +150,9 @@ class JustAudioChapterPlayer implements ChapterPlayer {
   @override
   Future<void> dispose() async {
     await _sub?.cancel();
+    await _eventSub?.cancel();
     await _completed.close();
+    await _errors.close();
     await _player.dispose();
   }
 }

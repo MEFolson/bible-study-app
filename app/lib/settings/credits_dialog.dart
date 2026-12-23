@@ -61,9 +61,18 @@ class CreditsDialog extends StatelessWidget {
             ),
             const ListTile(
               dense: true,
-              title: Text('WEB Audio (Public Domain)'),
+              title: Text(
+                'WEB Classic Audio by Winfred W. Henson (Public Domain, 2017)',
+              ),
               subtitle: Text(
-                'World English Bible chapter narration from eBible.org, including the British Edition recording. Public domain. Cached on this device for offline listening. https://ebible.org/eng-webbe/mp3/',
+                'World English Bible Classic (eng-web) chapter narration, which speaks “Yahweh”. Streamed from PublicDomainAudioBibles.com (WEBW) and cached on this device for offline listening. If a chapter cannot be streamed or cached, Zagros reads the eng-web text with the device voice. https://publicdomainaudiobibles.com/WEBW.html',
+              ),
+            ),
+            const ListTile(
+              dense: true,
+              title: Text('WEB British Edition Audio (Public Domain)'),
+              subtitle: Text(
+                'World English Bible editions that write “the LORD” (eng-webbe, engwebp, engwebu, eng-web-c, engwebpb) use the eBible.org British Edition recording. Public domain. Cached on this device for offline listening. https://ebible.org/eng-webbe/mp3/',
               ),
             ),
           ],
