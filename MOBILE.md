@@ -13,7 +13,7 @@ The release files, attached to each GitHub release (checksums in `SHA256SUMS.txt
 | `bible_study_android_armv7.apk` | older 32 bit phones |
 | `bible_study_android_x86_64.apk` | emulators and a few tablets |
 
-App name: Zagros Bible Study. Application id: `com.mfolson.biblestudy`. Version 1.0.3. Needs Android 7.0 or newer (minimum SDK 24).
+App name: Zagros Bible Study. Application id: `com.mfolson.biblestudy`. Version 1.0.5. Needs Android 7.0 or newer (minimum SDK 24).
 
 Signing: from 1.0.2 the APKs are signed with the project's own release key, not the Flutter debug key that signed 1.0.0 and 1.0.1. Android only installs an update signed with the same key, so anyone who has 1.0.0 or 1.0.1 installed must uninstall it once before installing 1.0.2. Notes are kept inside the app, so uninstalling deletes them. Later versions are signed with the same release key and install over 1.0.2 normally. How signing works, and the version code scheme, is in `app/README.md`.
 

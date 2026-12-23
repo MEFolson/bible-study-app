@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.5
 
-* Chapter audio keeps playing when a chapter ends: the next chapter starts at verse 1 for human narration and for the device voice, including across book boundaries. Playback stops cleanly after the last chapter of the active text and does not open a missing chapter such as Revelation 23.
-* World English Bible Classic (`eng-web`) now streams Winfred W. Henson’s public-domain Yahweh recording from PublicDomainAudioBibles.com. If a chapter cannot be streamed or cached, the device voice reads the `eng-web` text. The other WEB editions still use the British Edition recording that says “the LORD”.
+* Human chapter narration uses a two-item `just_audio` playlist (the current chapter and the next readable chapter) so playback can continue across chapter and book boundaries. Device voice still starts the next chapter at verse 1. If a recording fails to play, listening falls back to the device voice. Restarting a chapter after autoplay no longer jumps because of a stale playlist index.
+* Playback stops cleanly after the last readable chapter of the active text. It does not step into an empty book or a missing chapter such as Revelation 23.
+* World English Bible Classic (`eng-web`) streams Winfred W. Henson’s public-domain WEBW recording from PublicDomainAudioBibles.com (2017). Cached files use a separate `webw_` prefix. If a chapter cannot be streamed or cached, or the chapter is deuterocanonical, the device voice reads the `eng-web` text. The other WEB editions that write “the LORD” stay on the eBible.org British Edition recording. Berean Standard Bible stays on the openbible.com recordings.
 
 ## 1.0.4
 
