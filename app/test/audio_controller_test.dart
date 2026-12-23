@@ -526,6 +526,167 @@ void main() {
     },
   );
 
+  test('playback-time player errors fall back to device voice', () async {
+    await cache.ensureReady();
+    await cache
+        .audioFile(versionCode: 'engbsb', bookCode: 'GEN', chapter: 1)
+        .writeAsBytes([1, 1, 1]);
+    final audio = makeController();
+    addTearDown(audio.dispose);
+    await audio.playRequest(chapter());
+    expect(audio.usingHuman, isTrue);
+    expect(audio.status, AudioStatus.playing);
+    player.failPlayback();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(audio.usingHuman, isFalse);
+    expect(audio.status, AudioStatus.playing);
+    expect(audio.note, contains('device voice'));
+    expect(speech.spoken, isNotEmpty);
+    speech.complete();
+  });
+
+  test(
+    'queued next-chapter playback errors fall back to device voice',
+    () async {
+      await cache.ensureReady();
+      await cache
+          .audioFile(versionCode: 'engbsb', bookCode: 'GEN', chapter: 1)
+          .writeAsBytes([1, 1, 1]);
+      await cache
+          .audioFile(versionCode: 'engbsb', bookCode: 'GEN', chapter: 2)
+          .writeAsBytes([2, 2, 2]);
+      final audio = makeController();
+      addTearDown(audio.dispose);
+      var chapterNo = 1;
+      audio.peekChapter = (delta) async => chapterAt(
+        bookCode: 'GEN',
+        bookName: 'Genesis',
+        chapter: chapterNo + delta,
+      );
+      audio.stepChapter = (delta) async {
+        chapterNo += delta;
+        return chapterAt(
+          bookCode: 'GEN',
+          bookName: 'Genesis',
+          chapter: chapterNo,
+        );
+      };
+      await audio.playRequest(
+        chapterAt(bookCode: 'GEN', bookName: 'Genesis', chapter: 1),
+      );
+      expect(player.playedSources, hasLength(2));
+      player.advanceQueue();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(audio.current?.chapter, 2);
+      player.failPlayback();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(audio.usingHuman, isFalse);
+      expect(audio.current?.chapter, 2);
+      expect(audio.note, contains('device voice'));
+      expect(speech.spoken, isNotEmpty);
+      speech.complete();
+    },
+  );
+
+  test('restarting after autoplay stays on the requested chapter', () async {
+    await cache.ensureReady();
+    for (final n in [1, 2, 3, 5, 6]) {
+      await cache
+          .audioFile(versionCode: 'engbsb', bookCode: 'GEN', chapter: n)
+          .writeAsBytes([n, n, n]);
+    }
+    final audio = makeController();
+    addTearDown(audio.dispose);
+    var chapterNo = 1;
+    audio.peekChapter = (delta) async => chapterAt(
+      bookCode: 'GEN',
+      bookName: 'Genesis',
+      chapter: chapterNo + delta,
+    );
+    audio.stepChapter = (delta) async {
+      chapterNo += delta;
+      return chapterAt(
+        bookCode: 'GEN',
+        bookName: 'Genesis',
+        chapter: chapterNo,
+      );
+    };
+    await audio.playRequest(
+      chapterAt(bookCode: 'GEN', bookName: 'Genesis', chapter: 1),
+    );
+    expect(player.playedSources.last.filePath, contains('GEN_2'));
+    player.advanceQueue();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(audio.current?.chapter, 2);
+    expect(player.currentIndex, 1);
+
+    chapterNo = 5;
+    await audio.playRequest(
+      chapterAt(bookCode: 'GEN', bookName: 'Genesis', chapter: 5),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(audio.current?.chapter, 5);
+    expect(chapterNo, 5);
+    expect(player.playedSources, hasLength(2));
+    expect(player.playedSources.first.filePath, contains('GEN_5'));
+    expect(player.playedSources.last.filePath, contains('GEN_6'));
+  });
+
+  test('queued human playback can advance across two chapters', () async {
+    await cache.ensureReady();
+    for (final n in [1, 2, 3, 4]) {
+      await cache
+          .audioFile(versionCode: 'engbsb', bookCode: 'GEN', chapter: n)
+          .writeAsBytes([n, n, n]);
+    }
+    final audio = makeController();
+    addTearDown(audio.dispose);
+    var chapterNo = 1;
+    audio.peekChapter = (delta) async => chapterAt(
+      bookCode: 'GEN',
+      bookName: 'Genesis',
+      chapter: chapterNo + delta,
+    );
+    audio.stepChapter = (delta) async {
+      chapterNo += delta;
+      return chapterAt(
+        bookCode: 'GEN',
+        bookName: 'Genesis',
+        chapter: chapterNo,
+      );
+    };
+    await audio.playRequest(
+      chapterAt(bookCode: 'GEN', bookName: 'Genesis', chapter: 1),
+    );
+    expect(player.playedSources.last.filePath, contains('GEN_2'));
+    player.advanceQueue();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(audio.current?.chapter, 2);
+    expect(
+      player.playedSources.any(
+        (source) => (source.filePath ?? '').contains('GEN_3'),
+      ),
+      isTrue,
+    );
+    player.advanceQueue();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(audio.current?.chapter, 3);
+    expect(audio.status, AudioStatus.playing);
+    expect(
+      player.playedSources.any(
+        (source) => (source.filePath ?? '').contains('GEN_4'),
+      ),
+      isTrue,
+    );
+  });
+
   test('changes narrator, speed, and clears the cache', () async {
     final audio = makeController();
     addTearDown(audio.dispose);
@@ -592,6 +753,7 @@ class IosLikeFakePlayer extends FakePlayer {
     _currentIndex = 0;
     playedUrl = sources.first.url;
     playedFile = sources.first.filePath;
+    _index.add(0);
     _duration.add(duration);
     unawaited(_beginPlay());
   }
@@ -671,7 +833,17 @@ class FakePlayer implements ChapterPlayer {
   @override
   Stream<void> get completedStream => _completed.stream;
   @override
-  Stream<int> get currentIndexStream => _index.stream;
+  Stream<int> get currentIndexStream => Stream<int>.multi((listener) {
+    // just_audio's currentIndexStream is a BehaviorSubject: every new listener
+    // immediately receives the latest index.
+    listener.add(_currentIndex);
+    final sub = _index.stream.listen(
+      listener.add,
+      onError: listener.addError,
+      onDone: listener.close,
+    );
+    listener.onCancel = sub.cancel;
+  });
   @override
   Stream<Object> get errorStream => _errors.stream;
   @override

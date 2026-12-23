@@ -60,7 +60,10 @@ class JustAudioChapterPlayer implements ChapterPlayer {
   final _completed = StreamController<void>.broadcast();
   final _errors = StreamController<Object>.broadcast();
   StreamSubscription<PlayerState>? _sub;
+  StreamSubscription<PlayerException>? _playerErrorSub;
   StreamSubscription<PlaybackEvent>? _eventSub;
+  Object? _lastError;
+  DateTime? _lastErrorAt;
 
   JustAudioChapterPlayer() {
     _sub = _player.playerStateStream.listen((state) {
@@ -68,11 +71,36 @@ class JustAudioChapterPlayer implements ChapterPlayer {
         _completed.add(null);
       }
     });
+    // just_audio 0.10 reports player failures on errorStream. Those events are
+    // derived from playbackEventStream error codes, not from stream onError.
+    _playerErrorSub = _player.errorStream.listen(_emitError);
     _eventSub = _player.playbackEventStream.listen(
       (_) {},
       onError: (Object e, StackTrace _) {
-        _errors.add(e);
+        _emitError(e);
       },
+    );
+  }
+
+  void _emitError(Object error) {
+    if (_errors.isClosed) return;
+    final now = DateTime.now();
+    if (_lastError != null &&
+        _lastErrorAt != null &&
+        now.difference(_lastErrorAt!) < const Duration(milliseconds: 250) &&
+        _lastError.toString() == error.toString()) {
+      return;
+    }
+    _lastError = error;
+    _lastErrorAt = now;
+    _errors.add(error);
+  }
+
+  void _play() {
+    unawaited(
+      _player.play().catchError((Object e) {
+        _emitError(e);
+      }),
     );
   }
 
@@ -125,7 +153,7 @@ class JustAudioChapterPlayer implements ChapterPlayer {
     ]);
     // just_audio's play() completes only when playback pauses, stops, or ends
     // on iOS and Android. Waiting here would leave the controller in loading.
-    unawaited(_player.play().catchError((_) {}));
+    _play();
   }
 
   @override
@@ -138,7 +166,7 @@ class JustAudioChapterPlayer implements ChapterPlayer {
 
   @override
   Future<void> resume() async {
-    unawaited(_player.play().catchError((_) {}));
+    _play();
   }
 
   @override
@@ -150,6 +178,7 @@ class JustAudioChapterPlayer implements ChapterPlayer {
   @override
   Future<void> dispose() async {
     await _sub?.cancel();
+    await _playerErrorSub?.cancel();
     await _eventSub?.cancel();
     await _completed.close();
     await _errors.close();

@@ -239,7 +239,7 @@ Future<void> showAudioSettingsSheet({
                     isWebClassicVersion(versionCode)) ...[
                   const SizedBox(height: 12),
                   const Text(
-                    'World English Bible Classic uses Winfred W. Henson’s public-domain recording, which says “Yahweh”. If that chapter cannot be streamed or cached, the device voice reads the eng-web text.',
+                    'World English Bible Classic uses Winfred W. Henson’s public-domain recording, which says “Yahweh”. Deuterocanonical chapters, and any chapter that cannot be streamed or cached, are read with the device voice.',
                     key: Key('audio.webw-note'),
                   ),
                 ] else if (versionCode != null &&

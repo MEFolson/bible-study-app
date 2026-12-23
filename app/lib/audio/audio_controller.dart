@@ -121,7 +121,10 @@ class AudioController extends ChangeNotifier {
   int _generation = 0;
   int _playlistIndex = 0;
   int _playlistLength = 0;
+  bool _playlistArmed = false;
   bool _advancing = false;
+  bool _playbackErrorFallback = false;
+  bool _handlingPlaybackError = false;
   bool _disposed = false;
   AudioChapterRequest? _queuedNext;
 
@@ -212,6 +215,8 @@ class AudioController extends ChangeNotifier {
     int? startVerse,
   }) async {
     final gen = ++_generation;
+    final forceDevice = _playbackErrorFallback;
+    _playbackErrorFallback = false;
     current = request;
     visible = true;
     error = null;
@@ -240,6 +245,7 @@ class AudioController extends ChangeNotifier {
     await configurePlaybackSession();
     if (_stale(gen)) return;
     final wantHuman =
+        !forceDevice &&
         preference != AudioSourcePreference.device &&
         hasHumanAudio(request.versionCode) &&
         humanChapterAudioUrl(
@@ -253,6 +259,10 @@ class AudioController extends ChangeNotifier {
     if (wantHuman) {
       final played = await _playHuman(request, currentVerse ?? 1, gen);
       if (_stale(gen) || played) return;
+    } else if (forceDevice) {
+      note = isWebClassicVersion(request.versionCode)
+          ? 'Winfred W. Henson’s recording is unavailable for this chapter. Using device voice.'
+          : 'Human narration is unavailable offline for this chapter. Using device voice.';
     } else if (preference == AudioSourcePreference.human &&
         !hasHumanAudio(request.versionCode)) {
       note =
@@ -342,6 +352,7 @@ class AudioController extends ChangeNotifier {
       if (_stale(gen)) return false;
       _playlistIndex = 0;
       _playlistLength = sources.length;
+      _playlistArmed = true;
       _queuedNext = queued?.request;
       if (queued != null && !queued.source.isFile) {
         unawaited(_cacheInBackground(queued.request, queued.url, cache, gen));
@@ -603,10 +614,16 @@ class AudioController extends ChangeNotifier {
   }
 
   Future<void> _onHumanPlaybackError(int gen) async {
-    if (_stale(gen) || !usingHuman) return;
+    if (_stale(gen) || !usingHuman || _handlingPlaybackError) return;
     final request = current;
     if (request == null) return;
-    await playRequest(request, startVerse: currentVerse ?? 1);
+    _handlingPlaybackError = true;
+    try {
+      _playbackErrorFallback = true;
+      await playRequest(request, startVerse: currentVerse ?? 1);
+    } finally {
+      _handlingPlaybackError = false;
+    }
   }
 
   void _listenPlayer(ChapterPlayer player, int gen) {
@@ -632,7 +649,7 @@ class AudioController extends ChangeNotifier {
       notifyListeners();
     });
     _indexSub = player.currentIndexStream.listen((index) {
-      if (_stale(gen)) return;
+      if (_stale(gen) || !_playlistArmed) return;
       if (index > _playlistIndex) {
         unawaited(_onQueuedChapterStarted(gen, index));
       }
@@ -722,6 +739,7 @@ class AudioController extends ChangeNotifier {
     _errorSub = null;
     _playlistIndex = 0;
     _playlistLength = 0;
+    _playlistArmed = false;
     _queuedNext = null;
     try {
       await _player?.stop();

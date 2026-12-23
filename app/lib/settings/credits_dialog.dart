@@ -65,7 +65,7 @@ class CreditsDialog extends StatelessWidget {
                 'WEB Classic Audio by Winfred W. Henson (Public Domain, 2017)',
               ),
               subtitle: Text(
-                'World English Bible Classic (eng-web) chapter narration, which speaks “Yahweh”. Streamed from PublicDomainAudioBibles.com (WEBW) and cached on this device for offline listening. If a chapter cannot be streamed or cached, Zagros reads the eng-web text with the device voice. https://publicdomainaudiobibles.com/WEBW.html',
+                'World English Bible Classic (eng-web) chapter narration, which speaks “Yahweh”. Streamed from PublicDomainAudioBibles.com (WEBW) and cached on this device for offline listening. WEBW covers the 66 canonical books; eng-web deuterocanonical chapters use the device voice. If a chapter cannot be streamed or cached, Zagros reads the eng-web text with the device voice. https://publicdomainaudiobibles.com/WEBW.html',
               ),
             ),
             const ListTile(
