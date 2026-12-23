@@ -61,6 +61,7 @@ void main() {
     expect(hasHumanAudio('engwebp'), isTrue);
     expect(hasHumanAudio('engwebu'), isTrue);
     expect(hasHumanAudio('eng-webbe'), isTrue);
+    expect(hasHumanAudio('eng-web'), isTrue);
     expect(hasHumanAudio('eng-kjv2006'), isFalse);
     expect(
       humanChapterAudioUrl(
@@ -69,6 +70,65 @@ void main() {
         chapter: 1,
       ),
       isNull,
+    );
+  });
+
+  test('eng-web uses the WEBW Yahweh recording and other WEB editions stay on WEBBE', () {
+    expect(
+      humanChapterAudioUrl(versionCode: 'eng-web', bookCode: 'GEN', chapter: 1),
+      'https://publicdomainaudiobibles.com/content/mp3/WEBW/01_Gen/GEN01.mp3',
+    );
+    expect(
+      humanChapterAudioUrl(
+        versionCode: 'eng-web',
+        bookCode: 'PSA',
+        chapter: 23,
+      ),
+      'https://publicdomainaudiobibles.com/content/mp3/WEBW/19_Psa/PSA023.mp3',
+    );
+    expect(
+      humanChapterAudioUrl(
+        versionCode: 'eng-web',
+        bookCode: 'REV',
+        chapter: 22,
+      ),
+      'https://publicdomainaudiobibles.com/content/mp3/WEBW/66_Rev/REV22.mp3',
+    );
+    expect(
+      humanChapterAudioUrl(versionCode: 'eng-web', bookCode: 'NAM', chapter: 1),
+      'https://publicdomainaudiobibles.com/content/mp3/WEBW/34_Nah/NAH01.mp3',
+    );
+    for (final code in [
+      'eng-webbe',
+      'engwebp',
+      'engwebu',
+      'eng-web-c',
+      'engwebpb',
+    ]) {
+      expect(
+        humanChapterAudioUrl(versionCode: code, bookCode: 'GEN', chapter: 1),
+        'https://ebible.org/eng-webbe/mp3/eng-webbe_002_GEN_01.mp3',
+        reason: code,
+      );
+      expect(
+        humanChapterAudioUrl(versionCode: code, bookCode: 'PSA', chapter: 23),
+        'https://ebible.org/eng-webbe/mp3/eng-webbe_020_PSA_023.mp3',
+        reason: code,
+      );
+    }
+    expect(
+      humanChapterAudioUrl(versionCode: 'engbsb', bookCode: 'GEN', chapter: 1),
+      'https://openbible.com/audio/souer/BSB_01_Gen_001.mp3',
+    );
+    expect(webwChapterAudioUrl('TOB', 1), isNull);
+    expect(webwChapterAudioUrl('REV', 23), isNull);
+    expect(
+      cacheFileName(versionCode: 'eng-web', bookCode: 'GEN', chapter: 1),
+      'webw_GEN_1.mp3',
+    );
+    expect(
+      cacheFileName(versionCode: 'eng-webbe', bookCode: 'GEN', chapter: 1),
+      'web_GEN_1.mp3',
     );
   });
 }

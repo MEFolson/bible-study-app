@@ -1,6 +1,6 @@
 # Zagros Bible Study reader (Windows, Android, iPhone)
 
-A Flutter reader for `bible.sqlite`, the database built by `../pipeline`. Bible texts stay on the device. Optional chapter audio can stream public-domain BSB and WEB recordings and cache those MP3 files for later offline listening; every other English translation is read with the device voice. Windows, Android and iPhone are the targets; the Linux build exists only so Hebrew and Greek rendering can be checked on the build box.
+A Flutter reader for `bible.sqlite`, the database built by `../pipeline`. Bible texts stay on the device. Optional chapter audio can stream public-domain BSB recordings, Winfred W. Henson’s Yahweh recording for World English Bible Classic (`eng-web`), and the British Edition WEB recording for the other WEB editions, and cache those MP3 files for later offline listening; every other English translation is read with the device voice. Windows, Android and iPhone are the targets; the Linux build exists only so Hebrew and Greek rendering can be checked on the build box.
 
 **Android and iPhone:** see `../MOBILE.md`. In short: install the Android APK from the GitHub release by opening it on the phone and allowing installs from that source; the first launch takes about a minute while the database is unpacked; an iPhone build needs a Mac and an Apple Developer account, which are parked.
 

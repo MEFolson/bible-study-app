@@ -18,6 +18,7 @@ import '../search/search_screen.dart';
 import '../settings/credits_dialog.dart';
 import '../settings/launch_options.dart';
 import 'book_picker.dart';
+import 'chapter_nav.dart';
 import 'crossref_panel.dart';
 import 'passage_row.dart';
 import 'version_groups.dart';
@@ -110,6 +111,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     audio.restoreSettings();
     audio.loadCurrent = () async => _audioRequest();
     audio.stepChapter = _stepAudioChapter;
+    audio.peekChapter = _peekAudioChapter;
     audio.addListener(_onAudioChanged);
     book =
         bible.bookByCode[o.gotoBook ?? user.get('book') ?? 'GEN'] ??
@@ -211,20 +213,28 @@ class _ReaderScreenState extends State<ReaderScreen>
     });
   }
 
+  List<int> _readableChapterCounts(Version version) {
+    final owned = bible.booksOf(version);
+    return [
+      for (final b in bible.books)
+        if (owned.contains(b.id)) bible.chapterCount(b, version) else 0,
+    ];
+  }
+
+  ChapterRef? _chapterStep(int delta, {Version? version}) {
+    final v = version ?? english;
+    return stepChapterRef(
+      chapterCounts: _readableChapterCounts(v),
+      bookIndex: bible.books.indexOf(book),
+      chapter: chapter,
+      delta: delta,
+    );
+  }
+
   void _step(int delta) {
-    final max = bible.chapterCount(book, english);
-    var c = chapter + delta;
-    var b = book;
-    final idx = bible.books.indexOf(book);
-    if (c < 1 && idx > 0) {
-      b = bible.books[idx - 1];
-      c = bible.chapterCount(b, english);
-    } else if (c > max && idx < bible.books.length - 1) {
-      b = bible.books[idx + 1];
-      c = 1;
-    }
-    if (c < 1) c = 1;
-    goTo(b, c);
+    final next = _chapterStep(delta);
+    if (next == null) return;
+    goTo(bible.books[next.bookIndex], next.chapter);
   }
 
   void _scheduleScreenshot(String path) {
@@ -321,6 +331,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                 context: context,
                 audio: audio,
                 bsbActive: english.code == 'engbsb',
+                versionCode: english.code,
               ),
             )
           : null,
@@ -913,22 +924,28 @@ class _ReaderScreenState extends State<ReaderScreen>
     return bible.versionByCode['engbsb'] ?? bible.versionByCode['eng-kjv2006'];
   }
 
-  AudioChapterRequest? _audioRequest({int? startVerse}) {
+  AudioChapterRequest? _audioRequest({
+    int? startVerse,
+    Book? atBook,
+    int? atChapter,
+  }) {
     final version = _audioVersion();
+    final targetBook = atBook ?? book;
+    final targetChapter = atChapter ?? chapter;
     if (version == null) {
       return AudioChapterRequest(
         versionCode: english.code,
         versionName: english.name,
         language: english.language,
-        bookCode: book.code,
-        bookName: book.name,
-        chapter: chapter,
+        bookCode: targetBook.code,
+        bookName: targetBook.name,
+        chapter: targetChapter,
         startVerse: startVerse ?? focusVerse ?? 1,
         verses: const [],
         englishAvailable: false,
       );
     }
-    final cells = bible.textCells(version, book.id, chapter);
+    final cells = bible.textCells(version, targetBook.id, targetChapter);
     final verses = [
       for (final entry in cells.entries)
         if ((entry.value.text ?? '').trim().isNotEmpty)
@@ -938,20 +955,53 @@ class _ReaderScreenState extends State<ReaderScreen>
       versionCode: version.code,
       versionName: version.name,
       language: version.language,
-      bookCode: book.code,
-      bookName: book.name,
-      chapter: chapter,
+      bookCode: targetBook.code,
+      bookName: targetBook.name,
+      chapter: targetChapter,
       startVerse: startVerse ?? selectedVerse ?? focusVerse ?? 1,
       verses: verses,
       englishAvailable: true,
     );
   }
 
+  AudioChapterRequest? _audioRequestAt(ChapterRef ref) {
+    final target = bible.books[ref.bookIndex];
+    final request = _audioRequest(
+      startVerse: 1,
+      atBook: target,
+      atChapter: ref.chapter,
+    );
+    if (request == null || request.verses.isEmpty) return null;
+    return request;
+  }
+
+  Future<AudioChapterRequest?> _peekAudioChapter(int delta) async {
+    final version = _audioVersion() ?? english;
+    var ref = _chapterStep(delta, version: version);
+    var hops = 0;
+    while (ref != null && hops < bible.books.length + 2) {
+      final request = _audioRequestAt(ref);
+      if (request != null) return request;
+      ref = stepChapterRef(
+        chapterCounts: _readableChapterCounts(version),
+        bookIndex: ref.bookIndex,
+        chapter: ref.chapter,
+        delta: delta < 0 ? -1 : 1,
+      );
+      hops += 1;
+    }
+    return null;
+  }
+
   Future<AudioChapterRequest?> _stepAudioChapter(int delta) async {
+    final next = await _peekAudioChapter(delta);
+    if (next == null) return null;
+    final target = bible.bookByCode[next.bookCode];
+    if (target == null) return null;
     _audioNavigating = true;
-    _step(delta);
+    goTo(target, next.chapter);
     _audioNavigating = false;
-    return _audioRequest(startVerse: 1);
+    return next;
   }
 
   Future<void> _toggleListen() async {

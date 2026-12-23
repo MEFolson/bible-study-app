@@ -20,6 +20,17 @@ class SpokenVerse {
   const SpokenVerse(this.verse, this.text);
 }
 
+class _QueuedHuman {
+  final AudioChapterRequest request;
+  final String url;
+  final ChapterAudioSource source;
+  const _QueuedHuman({
+    required this.request,
+    required this.url,
+    required this.source,
+  });
+}
+
 class AudioChapterRequest {
   final String versionCode;
   final String versionName;
@@ -45,6 +56,7 @@ class AudioChapterRequest {
 
 typedef ChapterLoader = Future<AudioChapterRequest?> Function();
 typedef ChapterStepper = Future<AudioChapterRequest?> Function(int delta);
+typedef ChapterPeeker = Future<AudioChapterRequest?> Function(int delta);
 
 /// Playback state for the reader. Human MP3s are cached; device voice is the
 /// offline fallback and the default for translations without a recording.
@@ -80,6 +92,7 @@ class AudioController extends ChangeNotifier {
 
   ChapterLoader? loadCurrent;
   ChapterStepper? stepChapter;
+  ChapterPeeker? peekChapter;
 
   AudioStatus status = AudioStatus.idle;
   AudioSourcePreference preference = AudioSourcePreference.auto;
@@ -102,10 +115,18 @@ class AudioController extends ChangeNotifier {
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration?>? _durSub;
   StreamSubscription<void>? _doneSub;
+  StreamSubscription<int>? _indexSub;
+  StreamSubscription<Object>? _errorSub;
   int _speakIndex = 0;
   int _generation = 0;
+  int _playlistIndex = 0;
+  int _playlistLength = 0;
+  bool _playlistArmed = false;
   bool _advancing = false;
+  bool _playbackErrorFallback = false;
+  bool _handlingPlaybackError = false;
   bool _disposed = false;
+  AudioChapterRequest? _queuedNext;
 
   static const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 
@@ -117,10 +138,9 @@ class AudioController extends ChangeNotifier {
   bool _stale(int gen) => _disposed || gen != _generation;
 
   String get sourceLabel {
-    if (usingHuman && current != null && isBsbVersion(current!.versionCode)) {
-      return narratorById(narratorId).name;
+    if (usingHuman && current != null) {
+      return humanNarrationLabel(current!.versionCode, narratorId: narratorId);
     }
-    if (usingHuman) return 'Human narration';
     return 'Device voice';
   }
 
@@ -195,6 +215,8 @@ class AudioController extends ChangeNotifier {
     int? startVerse,
   }) async {
     final gen = ++_generation;
+    final forceDevice = _playbackErrorFallback;
+    _playbackErrorFallback = false;
     current = request;
     visible = true;
     error = null;
@@ -223,6 +245,7 @@ class AudioController extends ChangeNotifier {
     await configurePlaybackSession();
     if (_stale(gen)) return;
     final wantHuman =
+        !forceDevice &&
         preference != AudioSourcePreference.device &&
         hasHumanAudio(request.versionCode) &&
         humanChapterAudioUrl(
@@ -236,10 +259,24 @@ class AudioController extends ChangeNotifier {
     if (wantHuman) {
       final played = await _playHuman(request, currentVerse ?? 1, gen);
       if (_stale(gen) || played) return;
+    } else if (forceDevice) {
+      note = isWebClassicVersion(request.versionCode)
+          ? 'Winfred W. Henson’s recording is unavailable for this chapter. Using device voice.'
+          : 'Human narration is unavailable offline for this chapter. Using device voice.';
     } else if (preference == AudioSourcePreference.human &&
         !hasHumanAudio(request.versionCode)) {
       note =
           'Human narration is available for BSB and WEB. Using device voice.';
+    } else if (preference != AudioSourcePreference.device &&
+        isWebClassicVersion(request.versionCode) &&
+        humanChapterAudioUrl(
+              versionCode: request.versionCode,
+              bookCode: request.bookCode,
+              chapter: request.chapter,
+              narratorId: narratorId,
+            ) ==
+            null) {
+      note = 'Winfred W. Henson’s recording covers Genesis to Revelation. Using device voice.';
     }
 
     if (_stale(gen)) return;
@@ -276,32 +313,50 @@ class AudioController extends ChangeNotifier {
       usingHuman = true;
       _timings = await _loadTimings(request, gen);
       if (_stale(gen)) return false;
+      ChapterAudioSource currentSource;
       if (file != null) {
-        await player.playFile(file.path);
+        currentSource = ChapterAudioSource.file(file.path);
       } else {
-        try {
-          await player.playUrl(url);
-          if (_stale(gen)) return false;
+        currentSource = ChapterAudioSource.url(url);
+      }
+      final queued = await _nextHumanSource(request, gen);
+      if (_stale(gen)) return false;
+      final sources = <ChapterAudioSource>[
+        currentSource,
+        if (queued != null) queued.source,
+      ];
+      try {
+        await player.playSources(sources);
+        if (_stale(gen)) return false;
+        if (file == null) {
           unawaited(_cacheInBackground(request, url, cache, gen));
-        } catch (_) {
-          if (_stale(gen)) return false;
-          final dest = cache.audioFile(
-            versionCode: request.versionCode,
-            bookCode: request.bookCode,
-            chapter: request.chapter,
-            narratorId: narratorId,
-          );
-          await cache.downloadOnce(
-            Uri.parse(url),
-            dest,
-            downloader: downloader,
-          );
-          if (_stale(gen)) return false;
-          file = dest;
-          await player.playFile(dest.path);
         }
+      } catch (_) {
+        if (_stale(gen)) return false;
+        if (file != null) rethrow;
+        final dest = cache.audioFile(
+          versionCode: request.versionCode,
+          bookCode: request.bookCode,
+          chapter: request.chapter,
+          narratorId: narratorId,
+        );
+        await cache.downloadOnce(Uri.parse(url), dest, downloader: downloader);
+        if (_stale(gen)) return false;
+        file = dest;
+        currentSource = ChapterAudioSource.file(dest.path);
+        await player.playSources([
+          currentSource,
+          if (queued != null) queued.source,
+        ]);
       }
       if (_stale(gen)) return false;
+      _playlistIndex = 0;
+      _playlistLength = sources.length;
+      _playlistArmed = true;
+      _queuedNext = queued?.request;
+      if (queued != null && !queued.source.isFile) {
+        unawaited(_cacheInBackground(queued.request, queued.url, cache, gen));
+      }
       if (startVerse > 1 ||
           (startVerse == 1 && request.verses.first.verse == 0)) {
         final start = _timings?.startOfVerse(startVerse, [
@@ -319,9 +374,45 @@ class AudioController extends ChangeNotifier {
     } catch (_) {
       if (_stale(gen)) return false;
       usingHuman = false;
-      note = 'Human narration is unavailable offline for this chapter. Using device voice.';
+      note = isWebClassicVersion(request.versionCode)
+          ? 'Winfred W. Henson’s recording is unavailable for this chapter. Using device voice.'
+          : 'Human narration is unavailable offline for this chapter. Using device voice.';
       return false;
     }
+  }
+
+  Future<_QueuedHuman?> _nextHumanSource(
+    AudioChapterRequest request,
+    int gen,
+  ) async {
+    final peeker = peekChapter;
+    if (peeker == null) return null;
+    final next = await peeker(1);
+    if (_stale(gen) || next == null || next.verses.isEmpty) return null;
+    if (next.versionCode != request.versionCode) return null;
+    final nextUrl = humanChapterAudioUrl(
+      versionCode: next.versionCode,
+      bookCode: next.bookCode,
+      chapter: next.chapter,
+      narratorId: narratorId,
+    );
+    if (nextUrl == null) return null;
+    final cache = await _ensureCache();
+    if (_stale(gen)) return null;
+    final cached = await cache.existingAudio(
+      versionCode: next.versionCode,
+      bookCode: next.bookCode,
+      chapter: next.chapter,
+      narratorId: narratorId,
+    );
+    if (_stale(gen)) return null;
+    return _QueuedHuman(
+      request: next,
+      url: nextUrl,
+      source: cached != null
+          ? ChapterAudioSource.file(cached.path)
+          : ChapterAudioSource.url(nextUrl),
+    );
   }
 
   Future<void> _playDevice(
@@ -443,6 +534,8 @@ class AudioController extends ChangeNotifier {
     if (_stale(gen) || _advancing) return;
     _advancing = true;
     try {
+      await configurePlaybackSession();
+      if (_stale(gen)) return;
       final stepper = stepChapter;
       if (stepper == null) {
         await stop(hide: false);
@@ -450,7 +543,7 @@ class AudioController extends ChangeNotifier {
       }
       final next = await stepper(1);
       if (_stale(gen)) return;
-      if (next == null) {
+      if (next == null || next.verses.isEmpty) {
         await stop(hide: false);
         return;
       }
@@ -463,10 +556,82 @@ class AudioController extends ChangeNotifier {
     }
   }
 
+  Future<void> _onQueuedChapterStarted(int gen, int index) async {
+    if (_stale(gen) || _advancing) return;
+    if (index <= _playlistIndex) return;
+    _advancing = true;
+    try {
+      final stepper = stepChapter;
+      AudioChapterRequest? next = _queuedNext;
+      if (stepper != null) {
+        next = await stepper(1) ?? next;
+      }
+      if (_stale(gen)) return;
+      if (next == null || next.verses.isEmpty) {
+        await stop(hide: false);
+        return;
+      }
+      _playlistIndex = index;
+      current = next;
+      currentVerse = next.verses.first.verse;
+      position = Duration.zero;
+      usingHuman = true;
+      status = AudioStatus.playing;
+      _timings = await _loadTimings(next, gen);
+      if (_stale(gen)) return;
+      notifyListeners();
+      await _appendFollowingChapter(next, gen);
+    } finally {
+      _advancing = false;
+    }
+  }
+
+  Future<void> _appendFollowingChapter(
+    AudioChapterRequest request,
+    int gen,
+  ) async {
+    final player = _player;
+    if (player == null || _stale(gen)) return;
+    if (_playlistLength > _playlistIndex + 1) return;
+    final queued = await _nextHumanSource(request, gen);
+    if (_stale(gen) || queued == null) {
+      _queuedNext = null;
+      return;
+    }
+    try {
+      await player.appendSource(queued.source);
+      if (_stale(gen)) return;
+      _playlistLength += 1;
+      _queuedNext = queued.request;
+      if (!queued.source.isFile) {
+        final cache = await _ensureCache();
+        if (_stale(gen)) return;
+        unawaited(_cacheInBackground(queued.request, queued.url, cache, gen));
+      }
+    } catch (_) {
+      _queuedNext = queued.request;
+    }
+  }
+
+  Future<void> _onHumanPlaybackError(int gen) async {
+    if (_stale(gen) || !usingHuman || _handlingPlaybackError) return;
+    final request = current;
+    if (request == null) return;
+    _handlingPlaybackError = true;
+    try {
+      _playbackErrorFallback = true;
+      await playRequest(request, startVerse: currentVerse ?? 1);
+    } finally {
+      _handlingPlaybackError = false;
+    }
+  }
+
   void _listenPlayer(ChapterPlayer player, int gen) {
     _posSub?.cancel();
     _durSub?.cancel();
     _doneSub?.cancel();
+    _indexSub?.cancel();
+    _errorSub?.cancel();
     _posSub = player.positionStream.listen((p) {
       if (_stale(gen)) return;
       position = p;
@@ -482,6 +647,16 @@ class AudioController extends ChangeNotifier {
       if (_stale(gen)) return;
       duration = d ?? Duration.zero;
       notifyListeners();
+    });
+    _indexSub = player.currentIndexStream.listen((index) {
+      if (_stale(gen) || !_playlistArmed) return;
+      if (index > _playlistIndex) {
+        unawaited(_onQueuedChapterStarted(gen, index));
+      }
+    });
+    _errorSub = player.errorStream.listen((_) {
+      if (_stale(gen)) return;
+      unawaited(_onHumanPlaybackError(gen));
     });
     _doneSub = player.completedStream.listen((_) {
       if (_stale(gen)) return;
@@ -555,9 +730,17 @@ class AudioController extends ChangeNotifier {
     await _posSub?.cancel();
     await _durSub?.cancel();
     await _doneSub?.cancel();
+    await _indexSub?.cancel();
+    await _errorSub?.cancel();
     _posSub = null;
     _durSub = null;
     _doneSub = null;
+    _indexSub = null;
+    _errorSub = null;
+    _playlistIndex = 0;
+    _playlistLength = 0;
+    _playlistArmed = false;
+    _queuedNext = null;
     try {
       await _player?.stop();
     } catch (_) {}
