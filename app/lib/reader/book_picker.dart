@@ -1,7 +1,34 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../data/bible_repository.dart';
 import '../data/models.dart';
+
+/// How many chapter buttons fit in [width] without shrinking below [minCell].
+///
+/// The old picker always used 12 columns. On a narrow phone that left each
+/// [OutlinedButton] only a few pixels wide, so Material padding consumed the
+/// whole cell and the chapter numbers disappeared.
+int chapterPickerColumnCount({
+  required double width,
+  required double minCell,
+  double spacing = 8,
+  int maxColumns = 12,
+}) {
+  if (!width.isFinite || width <= 0 || minCell <= 0) return 1;
+  final columns = ((width + spacing) / (minCell + spacing)).floor();
+  if (columns < 1) return 1;
+  if (columns > maxColumns) return maxColumns;
+  return columns;
+}
+
+/// Minimum chapter-cell edge so 1–3 digit numbers stay readable and tappable.
+double chapterPickerMinCell(TextScaler scaler) {
+  final font = scaler.scale(16);
+  // Three digits plus padding, and never below a 48px tap target.
+  return math.max(48.0, font * 2.6 + 8);
+}
 
 /// Whole canon: Old Testament, New Testament, and the deuterocanonical books held in the database.
 class BookPicker extends StatefulWidget {
@@ -25,13 +52,23 @@ class _BookPickerState extends State<BookPicker> {
   Widget build(BuildContext context) {
     final bible = widget.bible;
     final b = book;
+    final media = MediaQuery.sizeOf(context);
+    final compact = media.width < 600;
+    final maxHeight = math.min(640.0, math.max(280.0, media.height - 48));
     return Dialog(
-      child: SizedBox(
-        width: 900,
-        height: 640,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: b == null ? _books(bible) : _chapters(bible, b),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: compact ? 12 : 40,
+        vertical: compact ? 20 : 24,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 900, maxHeight: maxHeight),
+        child: SizedBox(
+          width: 900,
+          height: maxHeight,
+          child: Padding(
+            padding: EdgeInsets.all(compact ? 12 : 16),
+            child: b == null ? _books(bible) : _chapters(bible, b),
+          ),
         ),
       ),
     );
@@ -105,28 +142,87 @@ class _BookPickerState extends State<BookPicker> {
               icon: const Icon(Icons.arrow_back),
               onPressed: () => setState(() => book = null),
             ),
-            Text(
-              '${b.name}: choose a chapter',
-              style: const TextStyle(fontSize: 20),
+            Expanded(
+              child: Text(
+                '${b.name}: choose a chapter',
+                style: const TextStyle(fontSize: 20),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Expanded(
-          child: GridView.count(
-            crossAxisCount: 12,
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            children: [
-              for (var c = 1; c <= n; c++)
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(context, (b, c)),
-                  child: Text('$c'),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const spacing = 8.0;
+              final minCell = chapterPickerMinCell(
+                MediaQuery.textScalerOf(context),
+              );
+              final columns = chapterPickerColumnCount(
+                width: constraints.maxWidth,
+                minCell: minCell,
+                spacing: spacing,
+              );
+              return GridView.builder(
+                key: const Key('chapter-picker-grid'),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: spacing,
+                  crossAxisSpacing: spacing,
+                  childAspectRatio: 1,
                 ),
-            ],
+                itemCount: n,
+                itemBuilder: (context, index) {
+                  final chapter = index + 1;
+                  return _ChapterCell(
+                    chapter: chapter,
+                    onPressed: () => Navigator.pop(context, (b, chapter)),
+                  );
+                },
+              );
+            },
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ChapterCell extends StatelessWidget {
+  final int chapter;
+  final VoidCallback onPressed;
+  const _ChapterCell({required this.chapter, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return OutlinedButton(
+      key: Key('chapter-cell-$chapter'),
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        foregroundColor: scheme.onSurface,
+        side: BorderSide(color: scheme.outline),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '$chapter',
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            height: 1.1,
+          ),
+        ),
+      ),
     );
   }
 }
